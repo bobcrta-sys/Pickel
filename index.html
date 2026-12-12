@@ -352,7 +352,13 @@
       onSnapshot(query(col, orderBy('dateISO', 'desc')), (snap) => {
         const games = [];
         snap.forEach(d => games.push({ ...d.data(), id: d.id, cloud: true }));
+        window.__firebaseError = null;
+        window.__firebaseLoaded = true;
         if (window.__onGamesUpdate) window.__onGamesUpdate(games);
+      }, (err) => {
+        window.__firebaseError = err.code || String(err);
+        console.warn('Firestore listener error', err);
+        if (window.__onGamesUpdate) window.__onGamesUpdate([]);
       });
       window.__firebaseReady = true;
     } catch (e) {
@@ -838,7 +844,7 @@ function switchTab(tab) {
   $('tabLiveBtn').classList.toggle('active', tab === 'live');
   $('tabGamesBtn').classList.toggle('active', tab === 'games');
   if (tab === 'games') {
-    $('syncStatus').textContent = window.__firebaseReady ? '🟢 Synced live across devices' : '⚪ Saved on this device only';
+    $('syncStatus').textContent = syncLabel();
     renderGamesList();
   }
 }
@@ -942,7 +948,14 @@ function gameCardHtml(g) {
     </div>
   </details>`;
 }
+function syncLabel() {
+  if (window.__firebaseError) return '🔴 Cloud sync error: ' + window.__firebaseError + ' — saving on this device';
+  if (window.__firebaseLoaded) return '🟢 Synced live across devices';
+  if (window.__firebaseReady) return '🟡 Connecting to cloud…';
+  return '⚪ Saved on this device only';
+}
 function renderGamesList() {
+  if ($('syncStatus')) $('syncStatus').textContent = syncLabel();
   const c = $('gamesList');
   c.innerHTML = savedGames.length ? savedGames.map(gameCardHtml).join('') : '<div class="no-results">No games finalized yet. Play a game and hit "Finalize Game" to see the report here.</div>';
 }
