@@ -73,7 +73,7 @@
   .log-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 8px; margin-bottom: 4px; font-size: 13px; color: white; }
   .log-row .del { background: none; border: none; color: #ff9b9b; font-size: 18px; padding: 0 8px; min-height: 32px; }
 
-  .court { position: relative; width: 100%; aspect-ratio: 1 / 1; background: repeating-linear-gradient(90deg, var(--wood) 0, var(--wood) 8%, var(--wood-dark) 8%, var(--wood-dark) 8.6%); border-radius: 10px; border: 3px solid white; margin-bottom: 10px; overflow: hidden; touch-action: none; }
+  .court { position: relative; width: 100%; aspect-ratio: 1 / 1; background: repeating-linear-gradient(90deg, var(--wood) 0, var(--wood) 8%, var(--wood-dark) 8%, var(--wood-dark) 8.6%); border-radius: 10px; border: 3px solid white; margin-bottom: 10px; overflow: hidden; touch-action: pan-y; }
   .court .ln { position: absolute; border: 2px solid rgba(255,255,255,0.9); pointer-events: none; }
   .paint { left: 34%; top: 0; width: 32%; height: 42%; background: rgba(31,95,168,0.55); border-top: none !important; }
   .ft-circle { left: 34%; top: 32%; width: 32%; height: 20%; border-radius: 50%; }
@@ -89,7 +89,8 @@
   .chip { position: relative; width: 60px; height: 60px; border-radius: 50%; background: white; border: 3px solid var(--blue); display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0,0,0,0.3); text-shadow: none; }
   .chip.on-court { border-color: var(--yellow-dark); }
   .chip.out { opacity: 0.45; }
-  .chip .initials { font-weight: 800; font-size: 15px; color: var(--navy); line-height: 1; }
+  .chip .initials { font-weight: 800; font-size: 11px; color: var(--navy); line-height: 1.1; max-width: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .restart-btn { width: 100%; margin-top: 8px; background: rgba(255,255,255,0.15); color: #e6eefa; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px; padding: 12px; font-weight: 700; font-size: 14px; }
   .chip .shift-clock { font-size: 9px; font-weight: 700; color: var(--blue); margin-top: 1px; }
   .chip .fouls { position: absolute; top: -4px; right: -4px; background: #f39c12; color: white; font-size: 10px; font-weight: 800; border-radius: 10px; padding: 1px 5px; }
   .chip .fouls.danger { background: var(--red); }
@@ -300,6 +301,7 @@
 
   <div class="finalize-row">
     <button class="finalize-btn" id="finalizeBtn">🏁 Finalize Game</button>
+    <button class="restart-btn" id="restartBtn">↺ Restart Game (clear without saving)</button>
   </div>
 </div>
 
@@ -351,7 +353,7 @@
       window.__firebaseDeleteGame = (id) => deleteDoc(doc(db, COLLECTION, id));
       onSnapshot(query(col, orderBy('dateISO', 'desc')), (snap) => {
         const games = [];
-        snap.forEach(d => games.push({ ...d.data(), id: d.id, cloud: true }));
+        snap.forEach(d => { const x = d.data(); games.push({ ...x, reportId: x.id, id: d.id, cloud: true }); });
         window.__firebaseError = null;
         window.__firebaseLoaded = true;
         if (window.__onGamesUpdate) window.__onGamesUpdate(games);
@@ -435,11 +437,18 @@ let savedGames = [];
 let localGames = store.get('wtaa-games') || [];
 let currentTab = 'live';
 
-window.__onGamesUpdate = function (games) {
-  savedGames = games.concat(localGames);
+let pendingGames = store.get('wtaa-pending') || []; // finalized while offline; kept until the cloud has them
+let cloudGames = [];
+function mergeGames() {
+  const inCloud = new Set(cloudGames.map(g => g.reportId));
+  pendingGames = pendingGames.filter(g => !inCloud.has(g.id));
+  store.set('wtaa-pending', pendingGames);
+  savedGames = cloudGames.concat(pendingGames.map(g => ({ ...g, pending: true })), localGames)
+    .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
   if (currentTab === 'games') renderGamesList();
-};
-savedGames = localGames.slice();
+}
+window.__onGamesUpdate = function (games) { cloudGames = games; mergeGames(); };
+mergeGames();
 
 const periodLenSec = () => (parseFloat($('minsInput').value) || 10) * 60;
 const subMarkSec = () => Math.round(periodLenSec() / 2);
@@ -557,8 +566,12 @@ function applySuggestion() {
 }
 
 /* ---------- Scoring & fouls ---------- */
+let selectSig = '';
 function populatePlayerSelect() {
   const sel = $('playerSelect');
+  const sig = players.map(p => p.id + (p.slotId ? '1' : '0') + (p.present ? '1' : '0') + p.name).join('|');
+  if (sig === selectSig) return; // unchanged: leave the picker alone so a selection never jumps
+  selectSig = sig;
   const prev = sel.value;
   const onCourt = players.filter(p => p.slotId).sort((a, b) => a.name.localeCompare(b.name));
   const bench = active().filter(p => !p.slotId).sort((a, b) => a.name.localeCompare(b.name));
@@ -569,7 +582,14 @@ function populatePlayerSelect() {
 }
 const selectedPlayer = () => players.find(p => p.id === $('playerSelect').value);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-function addEvent(e) { events.push({ id: newId(), period, clockLabel: fmtClock(remainingSec), ...e }); checkMercy(); render(); }
+let lastTap = { key: '', at: 0 };
+function addEvent(e) {
+  const key = [e.team, e.kind, e.pts, e.playerId].join('|');
+  const now = Date.now();
+  if (e.kind !== 'timeout' && key === lastTap.key && now - lastTap.at < 1200) { toast('Double tap ignored — tap again to add another'); lastTap.at = 0; return false; }
+  lastTap = { key, at: now };
+  events.push({ id: newId(), period, clockLabel: fmtClock(remainingSec), ...e }); checkMercy(); render(); return true;
+}
 function checkMercy() { if (Math.abs(scoreUs() - scoreOpp()) >= MERCY_DIFF && !mercyHit) { mercyHit = true; toast('25-point differential — running clock rest of game'); } }
 
 function logScore(pts) { const p = selectedPlayer(); if (p) addEvent({ team: 'us', kind: 'score', pts, playerId: p.id, playerName: p.name }); }
@@ -618,6 +638,7 @@ function eventText(e, q) {
 
 /* ---------- Render ---------- */
 function render() {
+  if (!dragState) cleanupStrayGhosts();
   $('clockDisplay').textContent = fmtClock(remainingSec);
   $('periodTag').textContent = 'Q' + period + ' of ' + PERIODS + (subBreakDone.has(period) ? ' · 2nd half of quarter' : '');
   const nb = $('nextBtn');
@@ -657,6 +678,8 @@ function render() {
     ? events.slice().reverse().map(e => `<div class="log-row"><span>${eventText(e, e.period)}</span><button class="del" data-del="${e.id}" aria-label="Remove">&times;</button></div>`).join('')
     : '<div class="log-row" style="justify-content:center;">Nothing logged yet</div>';
 
+  saveLiveState();
+  if (dragState) return; // never rebuild the court or bench while a finger is holding a player
   document.querySelectorAll('.slot').forEach(el => el.remove());
   const court = $('court');
   slots.forEach(slot => {
@@ -694,13 +717,18 @@ function render() {
   populatePlayerSelect();
 }
 
+// First name on the chip; full name only if two players share a first name
+function chipLabel(p) {
+  const first = p.name.trim().split(/\s+/)[0];
+  return players.some(o => o !== p && o.name.trim().split(/\s+/)[0] === first) ? p.name : first;
+}
 function buildChip(player, onCourt) {
   const chip = document.createElement('div');
   chip.className = 'chip' + (onCourt ? ' on-court' : '') + (isOut(player) ? ' out' : '');
   chip.dataset.playerId = player.id;
   const f = foulsOf(player), t = techsOf(player);
   const badge = t ? `T${t}${f ? '·F' + f : ''}` : (f ? 'F' + f : '');
-  chip.innerHTML = `<div class="initials">${esc(initials(player.name))}</div>`
+  chip.innerHTML = `<div class="initials">${esc(chipLabel(player))}</div>`
     + (onCourt ? `<div class="shift-clock">${fmtMin(liveTotal(player))}</div>` : '')
     + (badge ? `<div class="fouls${(f >= FOUL_OUT - 1 || t) ? ' danger' : ''}">${badge}</div>` : '');
   attachDrag(chip, player);
@@ -744,9 +772,26 @@ function renderPlan() {
 
 /* ---------- Drag & drop ---------- */
 let dragState = null;
+let dragWatchdog = null;
+let edgeScroll = { dir: 0, timer: null };
+function cleanupStrayGhosts() { document.querySelectorAll('.drag-ghost').forEach(g => g.remove()); }
+function endDrag() {
+  document.removeEventListener('pointermove', onMove);
+  document.removeEventListener('pointerup', onUp);
+  document.removeEventListener('pointercancel', cancelDrag);
+  clearInterval(dragWatchdog); dragWatchdog = null;
+  clearInterval(edgeScroll.timer); edgeScroll = { dir: 0, timer: null };
+  document.querySelectorAll('.slot, .bench').forEach(el => el.classList.remove('drop-hover'));
+  if (dragState) dragState.ghost.remove();
+  dragState = null;
+  cleanupStrayGhosts();
+}
+function cancelDrag() { endDrag(); render(); }
 function attachDrag(chipEl, player) {
   chipEl.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (dragState) endDrag();
+    cleanupStrayGhosts();
     const rect = chipEl.getBoundingClientRect();
     const ghost = chipEl.cloneNode(true);
     ghost.classList.add('drag-ghost');
@@ -756,13 +801,22 @@ function attachDrag(chipEl, player) {
     ghost.style.height = rect.height + 'px';
     document.body.appendChild(ghost);
     chipEl.style.visibility = 'hidden';
-    dragState = { player, ghost };
+    dragState = { player, ghost, lastMove: Date.now() };
     document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp, { once: true });
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', cancelDrag);
+    dragWatchdog = setInterval(() => { if (dragState && Date.now() - dragState.lastMove > 6000) { cancelDrag(); toast('Drag cancelled'); } }, 1000);
   });
 }
 function onMove(e) {
   if (!dragState) return;
+  dragState.lastMove = Date.now();
+  const edge = 70;
+  const dir = e.clientY < edge ? -1 : (e.clientY > window.innerHeight - edge ? 1 : 0);
+  if (dir !== edgeScroll.dir) {
+    clearInterval(edgeScroll.timer);
+    edgeScroll = { dir, timer: dir ? setInterval(() => window.scrollBy(0, dir * 14), 30) : null };
+  }
   dragState.ghost.style.left = e.clientX + 'px';
   dragState.ghost.style.top = e.clientY + 'px';
   document.querySelectorAll('.slot, .bench').forEach(el => el.classList.remove('drop-hover'));
@@ -771,15 +825,14 @@ function onMove(e) {
   if (s) s.classList.add('drop-hover'); else if (b) b.classList.add('drop-hover');
 }
 function onUp(e) {
-  document.removeEventListener('pointermove', onMove);
-  document.querySelectorAll('.slot, .bench').forEach(el => el.classList.remove('drop-hover'));
-  if (dragState) {
-    const under = document.elementFromPoint(e.clientX, e.clientY);
+  const ds = dragState;
+  if (ds) ds.ghost.style.display = 'none';
+  const under = ds && document.elementFromPoint(e.clientX, e.clientY);
+  endDrag();
+  if (ds) {
     const s = under && under.closest('.slot'), b = under && under.closest('.bench');
-    if (s) putOnCourt(dragState.player, s.dataset.slotId);
-    else if (b) moveOff(dragState.player);
-    dragState.ghost.remove();
-    dragState = null;
+    if (s) putOnCourt(ds.player, s.dataset.slotId);
+    else if (b) moveOff(ds.player);
   }
   render();
 }
@@ -792,6 +845,40 @@ setInterval(() => {
     });
   }
 }, 1000);
+
+/* ---------- Live game survives a refresh ---------- */
+const LIVE_KEY = 'wtaa-live-game';
+function saveLiveState() {
+  const touched = gameStarted || events.length || players.some(p => p.slotId);
+  if (!touched) { try { localStorage.removeItem(LIVE_KEY); } catch (e) {} return; }
+  store.set(LIVE_KEY, {
+    period, gameRunning, gameStarted, remainingSec, periodEndAt, breakOpen, mercyHit,
+    subBreakDone: [...subBreakDone], events,
+    game: $('gameSelect').value, opponent: $('opponentInput').value, team: $('teamNameInput').value, mins: $('minsInput').value,
+    players: players.map(p => ({ id: p.id, name: p.name, present: p.present, slotId: p.slotId, sessionStart: p.sessionStart, periodSec: p.periodSec }))
+  });
+}
+function loadLiveState() {
+  const d = store.get(LIVE_KEY);
+  if (!d || !Array.isArray(d.players) || !d.players.length) return false;
+  players = d.players.map(p => ({ ...p, periodSec: (p.periodSec || []).slice(0, PERIODS).concat(new Array(PERIODS).fill(0)).slice(0, PERIODS) }));
+  period = d.period || 1; gameStarted = !!d.gameStarted; breakOpen = !!d.breakOpen; mercyHit = !!d.mercyHit;
+  subBreakDone = new Set(d.subBreakDone || []); events = d.events || [];
+  if (d.game != null && [...$('gameSelect').options].some(o => o.value === d.game)) { $('gameSelect').value = d.game; applyGame(); }
+  if (d.opponent) $('opponentInput').value = d.opponent;
+  if (d.team) $('teamNameInput').value = d.team;
+  if (d.mins) $('minsInput').value = d.mins;
+  if (d.gameRunning && d.periodEndAt) {
+    gameRunning = true; periodEndAt = d.periodEndAt;
+    remainingSec = Math.max(0, Math.round((periodEndAt - Date.now()) / 1000));
+    intervalId = setInterval(tick, 1000); requestWakeLock();
+  } else {
+    gameRunning = false; periodEndAt = null;
+    remainingSec = d.remainingSec != null ? d.remainingSec : periodLenSec();
+  }
+  if (gameStarted) $('minsInput').disabled = true;
+  return true;
+}
 
 /* ---------- Roster & attendance ---------- */
 function renderAttend() {
@@ -893,19 +980,21 @@ function resetForNewGame() {
 }
 
 async function finalizeGame() {
-  stopRunning();
   const short = active().filter(p => liveTotal(p) < MIN_REQUIRED_SEC).map(p => p.name);
   const warn = short.length ? ` Heads up: ${short.join(', ')} ${short.length > 1 ? 'are' : 'is'} under 8 minutes.` : '';
   if (!(await confirmBox('Finalize this game? It saves the report to Game History and clears the board.' + warn))) { render(); return; }
+  stopRunning();
   const report = buildReport();
-  let savedToCloud = false;
   if (window.__firebaseSaveGame) {
-    try { await window.__firebaseSaveGame(report); savedToCloud = true; } catch (e) { console.warn('Cloud save failed, saving locally.', e); }
-  }
-  if (!savedToCloud) {
+    // Keep a backup on this phone until the cloud confirms, and never wait on a weak gym signal.
+    pendingGames.unshift(report); mergeGames();
+    const upload = Promise.resolve().then(() => window.__firebaseSaveGame(report));
+    const timedOut = await Promise.race([upload.then(() => false, () => false), new Promise(r => setTimeout(() => r(true), 4000))]);
+    if (timedOut) toast('Weak signal — saved on this phone, will sync when the connection is back');
+  } else {
     localGames.unshift(report);
     store.set('wtaa-games', localGames);
-    savedGames.unshift(report);
+    mergeGames();
   }
   resetForNewGame();
   const sel = $('gameSelect');
@@ -914,10 +1003,19 @@ async function finalizeGame() {
   switchTab('games');
 }
 
+async function restartGame() {
+  if (!(await confirmBox('Restart this game? The clock, court, minutes and log are cleared. Nothing is saved to Game History.'))) return;
+  stopRunning();
+  resetForNewGame();
+  render();
+  toast('Game cleared');
+}
+
 async function deleteGame(id) {
   if (!(await confirmBox('Delete this game from history? This cannot be undone.'))) return;
   const g = savedGames.find(x => x.id === id);
   if (g && g.cloud && window.__firebaseDeleteGame) { try { await window.__firebaseDeleteGame(id); } catch (e) { toast('Could not delete from cloud'); } return; }
+  pendingGames = pendingGames.filter(x => x.id !== id); store.set('wtaa-pending', pendingGames);
   localGames = localGames.filter(x => x.id !== id);
   savedGames = savedGames.filter(x => x.id !== id);
   store.set('wtaa-games', localGames);
@@ -938,6 +1036,7 @@ function gameCardHtml(g) {
     <summary>${esc(g.date)} — ${esc(g.teamName)} ${g.ourPts}-${g.oppPts} ${esc(g.opponentName)}
       <span class="spread-badge${under ? ' warn' : ''}">${under ? g.under8.length + ' under 8 min' : 'all 8+ min'}</span></summary>
     <div class="game-detail">
+      ${g.pending ? `<div style="font-size:12px;color:#8a5a00;">⏳ Saved on this phone, waiting to sync</div>` : ''}
       ${g.location ? `<div style="font-size:12px;color:#4a5d73;">📍 ${esc(g.location)}</div>` : ''}
       ${g.absent && g.absent.length ? `<div style="font-size:12px;color:#4a5d73;">Absent: ${g.absent.map(esc).join(', ')}</div>` : ''}
       <h4>Scoring, Fouls &amp; Timeouts</h4>
@@ -1024,6 +1123,7 @@ $('summaryBtn').addEventListener('click', () => toggleDrawer('summary'));
 $('planBtn').addEventListener('click', () => toggleDrawer('plan'));
 $('rulesBtn').addEventListener('click', () => toggleDrawer('rules'));
 $('finalizeBtn').addEventListener('click', finalizeGame);
+$('restartBtn').addEventListener('click', restartGame);
 $('downloadCsvBtn').addEventListener('click', downloadCsv);
 $('copyCsvBtn').addEventListener('click', copyCsv);
 $('gamesList').addEventListener('click', e => { const b = e.target.closest('[data-delgame]'); if (b) deleteGame(b.dataset.delgame); });
@@ -1031,6 +1131,7 @@ $('gamesList').addEventListener('click', e => { const b = e.target.closest('[dat
 /* ---------- Init ---------- */
 initSchedule();
 remainingSec = periodLenSec();
+loadLiveState();
 render();
 }
 </script>
