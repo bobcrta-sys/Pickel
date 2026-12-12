@@ -131,9 +131,27 @@
   .summary-row .stotal { font-weight: 800; color: var(--blue); font-size: 13px; white-space: nowrap; }
   .summary-row.low .stotal { color: var(--red); }
   .summary-row.met .stotal { color: var(--green); }
-  .plan-row { display: grid; grid-template-columns: 6.5em minmax(0,1fr); gap: 6px; padding: 6px 4px; border-bottom: 1px solid #eef2f7; font-size: 13px; }
-  .plan-row b { color: var(--navy); }
-  .plan-row.now { background: #fff6c2; border-radius: 6px; }
+  .plan-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 8px; }
+  .plan-tools label { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 700; color: var(--navy); flex: 1 1 100%; min-height: 40px; }
+  .plan-tools input { width: 22px; height: 22px; }
+  .plan-tools button { flex: 1; min-height: 40px; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; background: #e6ebf1; color: var(--navy); }
+  .pgrid { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  .pgrid th, .pgrid td { border: 1px solid #d5deea; text-align: center; padding: 0; }
+  .pgrid th { background: var(--navy); color: white; font-weight: 700; padding: 3px 0; }
+  .pgrid th.sub { background: #e6ebf1; color: var(--navy); font-weight: 600; font-size: 10px; }
+  .pgrid td.pname { text-align: left; padding: 0 4px; font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pgrid tr.absent td.pname { color: #9aa7b6; text-decoration: line-through; }
+  .pgrid td.q2 { border-left: 2px solid var(--navy); }
+  .pgrid .cell { width: 100%; height: 34px; border: none; background: white; font-size: 16px; color: var(--navy); padding: 0; }
+  .pgrid .cell.on { background: var(--yellow); font-weight: 800; }
+  .pgrid tr.absent .cell.on { background: #f1e6a8; color: #9aa7b6; }
+  .pgrid td.now, .pgrid th.now { outline: 2px solid var(--red); outline-offset: -2px; }
+  .pgrid td.tot { font-weight: 800; color: var(--green); }
+  .pgrid td.tot.low { color: var(--red); }
+  .pgrid tr.foot td { font-weight: 800; padding: 4px 0; background: #f3f6fa; }
+  .pgrid tr.foot td.bad { color: var(--red); background: #fde8e6; }
+  .plan-warn { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: #8a2a1f; }
+  .plan-warn li { margin-bottom: 3px; }
   .rules li { font-size: 13px; margin-bottom: 4px; color: var(--text); }
   .rules ul { margin: 0; padding-left: 18px; }
   .rules a { color: var(--blue); }
@@ -275,9 +293,15 @@
     <div id="summaryList"></div>
   </div>
   <div class="drawer" id="plan">
-    <h3>Full-game rotation plan</h3>
+    <h3>Rotation plan</h3>
     <div class="target" id="planLine"></div>
+    <div class="plan-tools">
+      <label><input type="checkbox" id="planOn"> Use my plan at each sub break</label>
+      <button id="planFill">Fill evenly</button>
+      <button id="planClear">Clear</button>
+    </div>
     <div id="planList"></div>
+    <ul class="plan-warn" id="planWarn"></ul>
   </div>
   <div class="drawer rules" id="rules">
     <h3>CBL Developmental — quick reference</h3>
@@ -549,6 +573,7 @@ function moveOff(player) { flushSession(player); player.slotId = null; }
 function orderIdx(p) { return players.indexOf(p); }
 function byTime(arr) { return arr.slice().sort((a, b) => liveTotal(a) - liveTotal(b) || orderIdx(a) - orderIdx(b)); }
 function suggestNext() {
+  if (plan.on) return plannedNext().list;
   const avail = active().filter(p => !isOut(p));
   const onCourt = avail.filter(p => p.slotId);
   const bench = avail.filter(p => !p.slotId);
@@ -672,7 +697,10 @@ function render() {
   const onCourtIds = players.filter(p => p.slotId).map(p => p.id).sort().join();
   const same = next.map(p => p.id).sort().join() === onCourtIds;
   np.classList.toggle('hidden', !atBreak || same || !next.length);
-  $('nextTitle').textContent = fresh ? 'Starting five (first 5 on your roster)' : 'Suggested next 5 — least minutes first';
+  if (plan.on) {
+    const pn = plannedNext();
+    $('nextTitle').textContent = 'Your plan — ' + shiftName(pn.k) + (pn.filled ? ` (${pn.filled} open spot${pn.filled > 1 ? 's' : ''} filled by fewest minutes)` : '');
+  } else $('nextTitle').textContent = fresh ? 'Starting five (first 5 on your roster)' : 'Suggested next 5 — least minutes first';
   $('nextNames').textContent = next.map(p => p.name + (fresh ? '' : ' (' + fmtMin(liveTotal(p)) + ')')).join(', ');
 
   $('logList').innerHTML = events.length
@@ -749,26 +777,89 @@ function renderSummary() {
   }).join('');
 }
 
-function renderPlan() {
+/* ---------- Rotation planner (grid like the paper chart) ---------- */
+const SHIFTS = PERIODS * 2;
+let plan = store.get('wtaa-plan') || { on: false, shifts: null };
+const shiftName = (k) => 'Q' + (Math.floor(k / 2) + 1) + (k % 2 ? ' 2nd half' : ' 1st half');
+function defaultShifts() {
   const list = active();
-  const n = list.length;
-  if (n < 5) { $('planLine').textContent = 'Need at least 5 players here.'; $('planList').innerHTML = ''; return; }
-  const segMin = periodLenSec() / 120;
-  const shifts = PERIODS * 2;
-  const counts = new Array(n).fill(0);
-  const rows = [];
-  for (let k = 0; k < shifts; k++) {
+  const out = [];
+  for (let k = 0; k < SHIFTS; k++) {
     const who = [];
-    for (let j = 0; j < 5; j++) { const i = (5 * k + j) % n; who.push(list[i].name); counts[i]++; }
-    const q = Math.floor(k / 2) + 1;
-    const label = 'Q' + q + (k % 2 ? ' 2nd' : ' 1st') + ' half';
-    const isNow = q === period && (k % 2 === 1) === subBreakDone.has(period);
-    rows.push(`<div class="plan-row${isNow ? ' now' : ''}"><b>${label}</b><span>${who.map(esc).join(', ')}</span></div>`);
+    if (list.length >= 5) for (let j = 0; j < 5; j++) who.push(list[(5 * k + j) % list.length].name);
+    out.push(who);
   }
-  const mins = counts.map(c => c * segMin * 1);
-  const lo = Math.min(...mins), hi = Math.max(...mins);
-  $('planLine').textContent = `Based on roster order, ${segMin}-min shifts. Everyone gets ${lo === hi ? lo : lo + '–' + hi} min. The "Suggested next 5" button adjusts live for fouls and injuries.`;
-  $('planList').innerHTML = rows.join('');
+  return out;
+}
+if (!Array.isArray(plan.shifts) || plan.shifts.length !== SHIFTS) plan.shifts = defaultShifts();
+function savePlan() { store.set('wtaa-plan', plan); }
+function nextShiftIdx() {
+  const fresh = !gameStarted && !players.some(p => p.slotId) && active().every(p => liveTotal(p) === 0);
+  if (fresh) return 0;
+  if (remainingSec <= 0) return period * 2;
+  return (period - 1) * 2 + (subBreakDone.has(period) ? 1 : 0);
+}
+function plannedNext() {
+  const k = Math.min(nextShiftIdx(), SHIFTS - 1);
+  const avail = active().filter(p => !isOut(p));
+  const want = (plan.shifts[k] || []).map(n => avail.find(p => p.name === n)).filter(Boolean).slice(0, 5);
+  const filled = Math.max(0, Math.min(5, avail.length) - want.length);
+  const extra = byTime(avail.filter(p => !want.includes(p))).slice(0, filled);
+  return { k, list: want.concat(extra), filled };
+}
+function toggleCell(name, k) {
+  const arr = plan.shifts[k];
+  const i = arr.indexOf(name);
+  if (i >= 0) arr.splice(i, 1);
+  else if (arr.filter(n => active().some(p => p.name === n)).length >= 5) { toast(shiftName(k) + ' already has 5 — tap someone off first'); return; }
+  else arr.push(name);
+  savePlan(); render();
+}
+function planWarnings() {
+  const here = active().map(p => p.name);
+  const warn = [];
+  plan.shifts.forEach((arr, k) => {
+    const c = arr.filter(n => here.includes(n)).length;
+    if (c !== 5) warn.push(`${shiftName(k)}: ${c} player${c === 1 ? '' : 's'} (needs 5)`);
+    const gone = arr.filter(n => !here.includes(n));
+    if (gone.length) warn.push(`${shiftName(k)}: ${gone.join(', ')} ${gone.length > 1 ? 'are' : 'is'} absent`);
+  });
+  // Rule 6.7.1 at each 5:00 stoppage: 5 subs; under 10 players, every bench player goes in
+  for (let q = 0; q < PERIODS; q++) {
+    const a = plan.shifts[2 * q].filter(n => here.includes(n)), b = plan.shifts[2 * q + 1].filter(n => here.includes(n));
+    const bench = here.filter(n => !a.includes(n));
+    if (bench.length >= 5) { const stay = b.filter(n => a.includes(n)); if (stay.length) warn.push(`Q${q + 1} 5:00 break: ${stay.join(', ')} stay on — the rule calls for 5 subs`); }
+    else { const miss = bench.filter(n => !b.includes(n)); if (miss.length) warn.push(`Q${q + 1} 5:00 break: ${miss.join(', ')} must go in (under 10 players, every bench player enters)`); }
+  }
+  players.filter(p => p.present).forEach(p => {
+    const mins = plan.shifts.filter(arr => arr.includes(p.name)).length * periodLenSec() / 120;
+    if (mins < 8) warn.push(`${p.name}: ${mins} planned min — under the 8-min minimum`);
+  });
+  return warn;
+}
+function renderPlan() {
+  $('planOn').checked = !!plan.on;
+  const segMin = periodLenSec() / 120;
+  const here = active().map(p => p.name);
+  const nowK = gameStarted || players.some(p => p.slotId) ? (period - 1) * 2 + (subBreakDone.has(period) ? 1 : 0) : -1;
+  const col = (k) => (k % 2 === 0 && k > 0 ? ' q2' : '') + (k === nowK ? ' now' : '');
+  let h = '<table class="pgrid"><colgroup><col style="width:24%">' + '<col>'.repeat(SHIFTS) + '<col style="width:11%"></colgroup>';
+  h += '<tr><th rowspan="2">Player</th>' + [1, 2, 3, 4].map(q => `<th colspan="2">Q${q}</th>`).join('') + '<th rowspan="2">Min</th></tr>';
+  h += '<tr>' + Array.from({ length: SHIFTS }, (_, k) => `<th class="sub${col(k)}">${k % 2 ? '2nd' : '1st'}</th>`).join('') + '</tr>';
+  players.forEach(p => {
+    const on = plan.shifts.map(arr => arr.includes(p.name));
+    const mins = on.filter(Boolean).length * segMin;
+    h += `<tr class="${p.present ? '' : 'absent'}"><td class="pname">${esc(p.name)}</td>`
+      + on.map((v, k) => `<td class="${col(k).trim()}"><button class="cell${v ? ' on' : ''}" data-cell="${k}" data-name="${esc(p.name)}" aria-label="${esc(p.name)} ${shiftName(k)}">${v ? '●' : ''}</button></td>`).join('')
+      + `<td class="tot${p.present && mins < 8 ? ' low' : ''}">${p.present ? mins : '–'}</td></tr>`;
+  });
+  h += '<tr class="foot"><td class="pname">On court</td>' + plan.shifts.map((arr, k) => { const c = arr.filter(n => here.includes(n)).length; return `<td class="${c !== 5 ? 'bad' : ''}${col(k)}">${c}</td>`; }).join('') + '<td></td></tr></table>';
+  $('planList').innerHTML = h;
+  const warn = planWarnings();
+  $('planWarn').innerHTML = warn.map(w => `<li>${esc(w)}</li>`).join('');
+  $('planLine').textContent = `Tap a box to put a player in that ${segMin}-minute shift. Each column needs 5. ` + (plan.on
+    ? 'The yellow card follows this plan at every break; if a planned player is absent or fouled out, it fills the spot with whoever has the fewest minutes.'
+    : 'Turn on "Use my plan" to have the yellow card follow it. Off = it suggests the fewest-minutes five.') + (warn.length ? '' : ' ✓ Plan checks out.');
 }
 
 /* ---------- Drag & drop ---------- */
@@ -1122,6 +1213,10 @@ $('rosterCancel').addEventListener('click', () => $('rosterEdit').classList.remo
 $('rosterSave').addEventListener('click', saveRoster);
 $('summaryBtn').addEventListener('click', () => toggleDrawer('summary'));
 $('planBtn').addEventListener('click', () => toggleDrawer('plan'));
+$('planList').addEventListener('click', e => { const b = e.target.closest('[data-cell]'); if (b) toggleCell(b.dataset.name, +b.dataset.cell); });
+$('planOn').addEventListener('change', e => { plan.on = e.target.checked; savePlan(); render(); });
+$('planFill').addEventListener('click', async () => { if (await confirmBox('Replace the plan with an even rotation in roster order?')) { plan.shifts = defaultShifts(); savePlan(); render(); } });
+$('planClear').addEventListener('click', async () => { if (await confirmBox('Clear every box in the plan?')) { plan.shifts = Array.from({ length: SHIFTS }, () => []); savePlan(); render(); } });
 $('rulesBtn').addEventListener('click', () => toggleDrawer('rules'));
 $('finalizeBtn').addEventListener('click', finalizeGame);
 $('restartBtn').addEventListener('click', restartGame);
