@@ -613,18 +613,19 @@ function applySuggestion() {
 let selectSig = '';
 function populatePlayerSelect() {
   const sel = $('playerSelect');
-  const sig = players.map(p => p.id + (p.slotId ? '1' : '0') + (p.present ? '1' : '0') + p.name).join('|');
+  const sig = players.map(p => p.id + ':' + (p.slotId || '') + p.name).join('|');
   if (sig === selectSig) return; // unchanged: leave the picker alone so a selection never jumps
   selectSig = sig;
   const prev = sel.value;
-  const onCourt = players.filter(p => p.slotId).sort((a, b) => a.name.localeCompare(b.name));
-  const bench = active().filter(p => !p.slotId).sort((a, b) => a.name.localeCompare(b.name));
-  const opt = p => `<option value="${p.id}">${esc(p.name)}</option>`;
-  sel.innerHTML = (onCourt.length ? `<optgroup label="On court">${onCourt.map(opt).join('')}</optgroup>` : '')
-    + `<optgroup label="Bench">${bench.map(opt).join('')}</optgroup>`;
-  if (players.some(p => p.id === prev)) sel.value = prev;
+  // Only the five on the court, in position order 1-5
+  const onCourt = slots.map((s, i) => ({ p: playerInSlot(s.id), n: s.label })).filter(x => x.p);
+  sel.innerHTML = onCourt.length
+    ? onCourt.map(x => `<option value="${x.p.id}">${esc(x.n)} · ${esc(x.p.name)}</option>`).join('')
+    : '<option value="">Put players on the court first</option>';
+  sel.disabled = !onCourt.length;
+  if (onCourt.some(x => x.p.id === prev)) sel.value = prev;
 }
-const selectedPlayer = () => players.find(p => p.id === $('playerSelect').value);
+const selectedPlayer = () => { const p = players.find(x => x.id === $('playerSelect').value && x.slotId); if (!p) toast('Put players on the court first'); return p; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 let lastTap = { key: '', at: 0 };
 function addEvent(e) {
