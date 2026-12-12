@@ -125,7 +125,21 @@
 
   .roster-edit { display: none; background: white; border-radius: 12px; padding: 10px; margin-top: 8px; }
   .roster-edit.open { display: block; }
-  .roster-edit textarea { width: 100%; min-height: 180px; font-size: 16px; border-radius: 8px; border: 1px solid #c8d3e0; padding: 8px; font-family: inherit; }
+  .rlist { list-style: none; margin: 0; padding: 0; }
+  .rrow { display: grid; grid-template-columns: 26px minmax(0,1fr) auto auto auto auto auto; gap: 4px; align-items: center; padding: 4px 0; border-bottom: 1px solid #eef2f7; }
+  .rrow.out .rname { color: #9aa7b6; text-decoration: line-through; }
+  .rnum { font-weight: 800; color: var(--blue); font-size: 13px; text-align: center; }
+  .rnum.start { background: var(--yellow); color: var(--navy); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; }
+  .rname { font-size: 15px; font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rname input { width: 100%; font-size: 16px; padding: 6px; border: 1px solid #c8d3e0; border-radius: 6px; }
+  .rbtn { width: 36px; height: 40px; border: none; border-radius: 8px; background: #eef2f7; color: var(--navy); font-size: 15px; font-weight: 700; padding: 0; }
+  .rbtn:disabled { opacity: .3; }
+  .rbtn.del { color: var(--red); }
+  .rhere { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #4a5d73; padding: 0 4px; }
+  .rhere input { width: 20px; height: 20px; }
+  .radd { display: flex; gap: 6px; margin-top: 10px; }
+  .radd input { flex: 1; font-size: 16px; padding: 8px; border: 1px solid #c8d3e0; border-radius: 8px; }
+  .radd button { min-height: 44px; padding: 0 14px; border: none; border-radius: 8px; background: var(--navy); color: white; font-weight: 700; }
   .roster-edit p { margin: 0 0 6px; font-size: 12px; color: #4a5d73; }
   .roster-edit h4 { margin: 10px 0 4px; font-size: 13px; color: var(--navy); }
   .attend { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
@@ -290,10 +304,12 @@
   <div class="bench" id="bench"></div>
 
   <div class="roster-edit" id="rosterEdit">
-    <p>One player per line, in the order you want them to rotate. The first 5 here start. Saved on this device.</p>
-    <textarea id="rosterText"></textarea>
-    <h4>Here today</h4>
-    <div class="attend" id="attendList"></div>
+    <p>Use ▲ ▼ to set the order: the top 5 players here start, and "Fill evenly" rotates in this order. Uncheck "Here" for anyone absent. Saved on this device.</p>
+    <ul class="rlist" id="rosterList"></ul>
+    <div class="radd">
+      <input id="addName" placeholder="New player (first name + last initial)" maxlength="24" aria-label="New player name">
+      <button id="addBtn">Add</button>
+    </div>
     <div class="row">
       <button class="cancel-btn" id="rosterCancel">Cancel</button>
       <button class="save-btn" id="rosterSave">Save</button>
@@ -991,24 +1007,86 @@ function loadLiveState() {
   return true;
 }
 
-/* ---------- Roster & attendance ---------- */
-function renderAttend() {
-  $('attendList').innerHTML = players.map(p => `<label><input type="checkbox" data-att="${p.id}" ${p.present ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
+/* ---------- Roster & attendance (no typing needed to reorder) ---------- */
+let draft = null; // working copy while the editor is open: [{ id, name, present, isNew }]
+let renaming = null;
+function openRoster() {
+  draft = players.map(p => ({ id: p.id, name: p.name, present: p.present }));
+  renaming = null; $('addName').value = '';
+  renderRosterEdit(); $('rosterEdit').classList.add('open');
 }
-function openRoster() { $('rosterText').value = players.map(p => p.name).join('\n'); renderAttend(); $('rosterEdit').classList.add('open'); }
+function renderRosterEdit() {
+  let k = 0;
+  $('rosterList').innerHTML = draft.map((d, i) => { const n = d.present ? ++k : 0; return `
+    <li class="rrow${d.present ? '' : ' out'}">
+      <span class="rnum${n && n <= 5 ? ' start' : ''}">${n || '–'}</span>
+      <span class="rname">${renaming === d.id ? `<input id="renameInput" value="${esc(d.name)}" maxlength="24" aria-label="Player name">` : esc(d.name)}</span>
+      <button class="rbtn" data-r="up" data-i="${i}" aria-label="Move ${esc(d.name)} up" ${i === 0 ? 'disabled' : ''}>▲</button>
+      <button class="rbtn" data-r="down" data-i="${i}" aria-label="Move ${esc(d.name)} down" ${i === draft.length - 1 ? 'disabled' : ''}>▼</button>
+      <label class="rhere"><input type="checkbox" data-r="here" data-i="${i}" ${d.present ? 'checked' : ''}>Here</label>
+      <button class="rbtn" data-r="${renaming === d.id ? 'ok' : 'edit'}" data-i="${i}" aria-label="${renaming === d.id ? 'Done renaming' : 'Rename ' + esc(d.name)}">${renaming === d.id ? '✓' : '✎'}</button>
+      <button class="rbtn del" data-r="del" data-i="${i}" aria-label="Remove ${esc(d.name)}">✕</button>
+    </li>`; }).join('');
+  if (renaming) { const inp = $('renameInput'); inp.focus(); inp.select(); }
+}
+function cleanName(raw) { return raw.replace(/\s+/g, ' ').trim(); }
+function nameTaken(name, exceptId) { return draft.some(d => d.id !== exceptId && d.name.toLowerCase() === name.toLowerCase()); }
+function finishRename() {
+  const d = draft.find(x => x.id === renaming); if (!d) { renaming = null; return true; }
+  const n = cleanName($('renameInput').value);
+  if (!n) { toast('Name can\'t be blank'); return false; }
+  if (nameTaken(n, d.id)) { toast(n + ' is already on the roster'); return false; }
+  d.name = n; renaming = null; return true;
+}
+$('rosterList').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b || b.type === 'checkbox') return;
+  const i = +b.dataset.i, d = draft[i], act = b.dataset.r;
+  if (renaming && act !== 'ok' && !finishRename()) return;
+  if (act === 'up' && i > 0) [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]];
+  else if (act === 'down' && i < draft.length - 1) [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]];
+  else if (act === 'edit') renaming = d.id;
+  else if (act === 'ok') { if (!finishRename()) return; }
+  else if (act === 'del') {
+    const p = players.find(x => x.id === d.id);
+    if (p && p.slotId) { toast('Move ' + d.name + ' to the bench first'); return; }
+    confirmBox('Remove ' + d.name + ' from the roster?').then(ok => { if (ok) { draft.splice(draft.indexOf(d), 1); renderRosterEdit(); } });
+    return;
+  }
+  renderRosterEdit();
+});
+$('rosterList').addEventListener('change', e => {
+  const cb = e.target.closest('[data-r="here"]'); if (!cb) return;
+  const d = draft[+cb.dataset.i], p = players.find(x => x.id === d.id);
+  if (!cb.checked && p && p.slotId) { cb.checked = true; toast('Move ' + d.name + ' to the bench first'); return; }
+  d.present = cb.checked; renderRosterEdit();
+});
+$('rosterList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'renameInput') { if (finishRename()) renderRosterEdit(); } });
+function addPlayer() {
+  const n = cleanName($('addName').value);
+  if (!n) { toast('Type the new player\'s name'); return; }
+  if (nameTaken(n)) { toast(n + ' is already on the roster'); return; }
+  draft.push({ id: 'new' + Date.now().toString(36), name: n, present: true, isNew: true });
+  $('addName').value = ''; renderRosterEdit();
+}
+$('addBtn').addEventListener('click', addPlayer);
+$('addName').addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
 function saveRoster() {
-  const names = $('rosterText').value.split('\n').map(s => s.trim()).filter(Boolean);
-  if (!names.length) { toast('Add at least one player'); return; }
-  const presentMap = {};
-  document.querySelectorAll('[data-att]').forEach(cb => { const p = players.find(x => x.id === cb.dataset.att); if (p) presentMap[p.name] = cb.checked; });
-  const blocked = players.find(p => p.slotId && (!names.includes(p.name) || presentMap[p.name] === false));
-  if (blocked) { toast('Move ' + blocked.name + ' to the bench first'); return; }
-  players = names.map(n => {
-    const p = players.find(x => x.name === n) || mkPlayer(n, true);
-    if (n in presentMap) p.present = presentMap[n];
+  if (renaming && !finishRename()) return;
+  if (!draft.length) { toast('Add at least one player'); return; }
+  // carry renames and removals into the rotation plan
+  const renamed = {};
+  draft.forEach(d => { const p = players.find(x => x.id === d.id); if (p && p.name !== d.name) renamed[p.name] = d.name; });
+  const keep = new Set(draft.map(d => d.name));
+  plan.shifts = plan.shifts.map(arr => arr.map(n => renamed[n] || n).filter(n => keep.has(n)));
+  savePlan();
+  players = draft.map(d => {
+    let p = players.find(x => x.id === d.id);
+    if (!p) p = mkPlayer(d.name, true);
+    p.name = d.name; p.present = d.present;
     return p;
   });
   store.set('wtaa-roster-v3', players.map(p => ({ name: p.name, present: p.present })));
+  draft = null; renaming = null; selectSig = '';
   $('rosterEdit').classList.remove('open');
   render();
 }
