@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WTAA 4th Grade Boys Game Tracker</title>
+<meta name="claude:search" content="A youth basketball game tracker built for a developmental league with four 10-minute quarters, substitution breaks at the 5:00 mark and an 8-minute minimum for every player. Coaches drag players onto a half-court, sub in a suggested fair five at each break, log 2-point baskets, free throws, fouls, technicals and timeouts, and see who still needs minutes. Includes the season schedule, a full-game rotation plan, rules quick reference and a saved game history with CSV export.">
+<style>
+  :root {
+    --navy: #002855; --blue: #1f5fa8; --yellow: #ffd400; --yellow-dark: #e6bf00;
+    --wood: #d9a066; --wood-dark: #c98f55; --text: #14283f; --red: #c0392b; --green: #1e7a1e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
+  html, body { overscroll-behavior: none; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--navy); min-height: 100vh; padding: 10px; color: var(--text); touch-action: pan-y; overflow-x: clip; }
+  #app { max-width: 560px; margin: 0 auto; }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+  .header { text-align: center; color: var(--yellow); margin-bottom: 6px; }
+  .header h1 { margin: 0; font-size: 20px; }
+  .header p { margin: 2px 0 0; color: #cfe0f5; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 11px 4px; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; background: rgba(255,255,255,0.15); color: #cfe0f5; }
+  .tabs button.active { background: var(--yellow); color: var(--navy); }
+
+  .game-pick { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .game-pick select { width: 100%; padding: 10px 6px; border-radius: 8px; border: none; font-size: 16px; font-weight: 600; color: var(--navy); }
+  .game-pick .where { color: #cfe0f5; font-size: 12px; text-align: center; }
+  .team-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .team-row input { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 16px; text-align: center; font-weight: 700; }
+  .score-vs { color: var(--yellow); font-weight: 800; font-size: 16px; }
+
+  .scoreboard { text-align: center; color: white; font-size: 34px; font-weight: 800; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+  .scoreboard .period-tag { display: block; font-size: 13px; color: var(--yellow); font-weight: 700; margin-top: 2px; }
+  .fouls-line { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: #cfe0f5; font-weight: 600; flex-wrap: wrap; }
+  .bonus { background: var(--yellow); color: var(--navy); border-radius: 8px; padding: 0 6px; font-weight: 800; }
+  .alert { background: #fff3cd; color: #6b4e00; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; margin-bottom: 8px; display: none; }
+  .alert.show { display: block; }
+
+  .clock-bar { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .clock-time { font-size: 28px; font-weight: 800; color: var(--yellow); font-variant-numeric: tabular-nums; min-width: 84px; text-align: center; }
+  .clock-btns { display: flex; gap: 5px; flex: 1; flex-wrap: wrap; }
+  .clock-btns button { flex: 1; min-width: 56px; min-height: 44px; border: none; border-radius: 8px; padding: 8px 3px; font-weight: 700; font-size: 12px; }
+  .btn-start { background: #2ecc71; color: white; }
+  .btn-pause { background: var(--yellow); color: var(--navy); }
+  .btn-reset { background: rgba(255,255,255,0.25); color: white; }
+  .btn-next { background: #4a8ad6; color: white; }
+  .clock-note { width: 100%; color: #cfe0f5; font-size: 11px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .clock-note input { width: 50px; padding: 4px; border-radius: 6px; border: none; font-size: 16px; text-align: center; }
+  .to-row { display: flex; gap: 6px; width: 100%; }
+  .to-btn { flex: 1; min-height: 40px; border: 1px solid rgba(255,255,255,0.4); background: transparent; color: white; border-radius: 8px; font-size: 12px; font-weight: 700; }
+  .to-btn.used { background: rgba(255,255,255,0.12); color: #9fb4cc; text-decoration: line-through; }
+
+  .next-panel { background: var(--yellow); border-radius: 12px; padding: 10px; margin-bottom: 8px; color: var(--navy); }
+  .next-panel h3 { margin: 0 0 4px; font-size: 14px; }
+  .next-panel .names { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .next-panel button { width: 100%; min-height: 44px; border: none; border-radius: 8px; background: var(--navy); color: white; font-weight: 800; font-size: 14px; }
+  .next-panel.hidden { display: none; }
+
+  .panel { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--yellow); }
+  .score-form { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .score-form select { flex: 1 1 100%; padding: 10px 6px; border-radius: 8px; border: none; font-size: 16px; }
+  .pts-btn { flex: 1; min-height: 44px; background: var(--yellow); color: var(--navy); border: none; border-radius: 8px; font-weight: 800; font-size: 15px; }
+  .foul-btn { flex: 1; min-height: 44px; background: var(--red); color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; }
+  .tech-btn { flex: 1; min-height: 44px; background: #7d1f16; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; }
+  .opp-row { display: flex; gap: 6px; }
+  .opp-row span { color: #cfe0f5; font-size: 12px; font-weight: 700; align-self: center; white-space: nowrap; }
+  .opp-btn { flex: 1; min-height: 44px; background: rgba(255,255,255,0.18); color: white; border: 1px dashed rgba(255,255,255,0.5); border-radius: 8px; font-weight: 700; font-size: 13px; }
+  .log-list { margin-top: 8px; max-height: 150px; overflow-y: auto; }
+  .log-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 8px; margin-bottom: 4px; font-size: 13px; color: white; }
+  .log-row .del { background: none; border: none; color: #ff9b9b; font-size: 18px; padding: 0 8px; min-height: 32px; }
+
+  .court { position: relative; width: 100%; aspect-ratio: 1 / 1; background: repeating-linear-gradient(90deg, var(--wood) 0, var(--wood) 8%, var(--wood-dark) 8%, var(--wood-dark) 8.6%); border-radius: 10px; border: 3px solid white; margin-bottom: 10px; overflow: hidden; touch-action: none; }
+  .court .ln { position: absolute; border: 2px solid rgba(255,255,255,0.9); pointer-events: none; }
+  .paint { left: 34%; top: 0; width: 32%; height: 42%; background: rgba(31,95,168,0.55); border-top: none !important; }
+  .ft-circle { left: 34%; top: 32%; width: 32%; height: 20%; border-radius: 50%; }
+  .three { left: 6%; top: -42%; width: 88%; height: 112%; border-radius: 50%; }
+  .center-arc { left: 38%; bottom: -12%; width: 24%; height: 24%; border-radius: 50%; }
+  .hoop { left: 50%; top: 5%; width: 18px; height: 18px; transform: translateX(-50%); border-radius: 50%; border-color: #ff6a00 !important; border-width: 3px !important; }
+  .board { left: 40%; top: 3%; width: 20%; height: 0; border-width: 2px 0 0 0 !important; }
+  .slot { position: absolute; width: 66px; height: 66px; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,0.8); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; font-weight: 800; text-align: center; line-height: 1.1; padding: 4px; background: rgba(0,40,85,0.25); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .slot.filled { border-style: solid; border-color: var(--yellow); background: none; }
+  .slot.drop-hover { background: rgba(255,212,0,0.45); }
+  .slot .pos-label { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 10px; white-space: nowrap; }
+
+  .chip { position: relative; width: 60px; height: 60px; border-radius: 50%; background: white; border: 3px solid var(--blue); display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0,0,0,0.3); text-shadow: none; }
+  .chip.on-court { border-color: var(--yellow-dark); }
+  .chip.out { opacity: 0.45; }
+  .chip .initials { font-weight: 800; font-size: 15px; color: var(--navy); line-height: 1; }
+  .chip .shift-clock { font-size: 9px; font-weight: 700; color: var(--blue); margin-top: 1px; }
+  .chip .fouls { position: absolute; top: -4px; right: -4px; background: #f39c12; color: white; font-size: 10px; font-weight: 800; border-radius: 10px; padding: 1px 5px; }
+  .chip .fouls.danger { background: var(--red); }
+  .drag-ghost { position: fixed; z-index: 999; pointer-events: none; opacity: 0.9; transform: translate(-50%, -50%) scale(1.08); }
+
+  .bench-header { display: flex; align-items: center; justify-content: space-between; color: var(--yellow); font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 6px; }
+  .bench-header span.sub { color: #cfe0f5; font-weight: 400; font-size: 11px; }
+  .small-btn { background: rgba(255,255,255,0.18); color: white; border: none; border-radius: 16px; padding: 6px 12px; font-size: 12px; font-weight: 700; min-height: 34px; }
+  .bench { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 8px; display: flex; flex-wrap: wrap; gap: 10px; min-height: 90px; justify-content: center; }
+  .bench.drop-hover { background: rgba(255,212,0,0.15); }
+  .bench-chip-wrap { display: flex; flex-direction: column; align-items: center; width: 64px; }
+  .bench-total { font-size: 11px; color: white; margin-top: 3px; font-weight: 700; text-align: center; }
+  .bench-name { font-size: 11px; color: #dbe9fb; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+  .needs-time .bench-total { color: #ffb3b3; }
+
+  .roster-edit { display: none; background: white; border-radius: 12px; padding: 10px; margin-top: 8px; }
+  .roster-edit.open { display: block; }
+  .roster-edit textarea { width: 100%; min-height: 180px; font-size: 16px; border-radius: 8px; border: 1px solid #c8d3e0; padding: 8px; font-family: inherit; }
+  .roster-edit p { margin: 0 0 6px; font-size: 12px; color: #4a5d73; }
+  .roster-edit h4 { margin: 10px 0 4px; font-size: 13px; color: var(--navy); }
+  .attend { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+  .attend label { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 6px; background: #f3f6fa; border-radius: 6px; min-height: 40px; }
+  .attend input { width: 20px; height: 20px; }
+  .roster-edit .row { display: flex; gap: 6px; margin-top: 8px; }
+  .roster-edit .row button { flex: 1; min-height: 44px; border: none; border-radius: 8px; font-weight: 700; }
+  .save-btn { background: var(--navy); color: white; }
+  .cancel-btn { background: #e6ebf1; color: var(--navy); }
+
+  .summary-toggle { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 10px 0 6px; }
+  .summary-toggle button { background: transparent; border: 1px solid rgba(255,255,255,0.4); color: #cfe0f5; padding: 9px 14px; border-radius: 20px; font-size: 13px; }
+  .drawer { display: none; background: white; border-radius: 12px; padding: 10px; margin-top: 4px; }
+  .drawer.open { display: block; }
+  .drawer h3 { margin: 0 0 2px; font-size: 14px; color: var(--navy); }
+  .drawer .target { font-size: 12px; color: #4a5d73; margin-bottom: 6px; }
+  .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px solid #eef2f7; font-size: 13px; gap: 8px; }
+  .summary-row .sname { font-weight: 600; color: var(--navy); }
+  .summary-row .sstats { color: #4a5d73; font-size: 12px; margin-left: auto; white-space: nowrap; }
+  .summary-row .stotal { font-weight: 800; color: var(--blue); font-size: 13px; white-space: nowrap; }
+  .summary-row.low .stotal { color: var(--red); }
+  .summary-row.met .stotal { color: var(--green); }
+  .plan-row { display: grid; grid-template-columns: 6.5em minmax(0,1fr); gap: 6px; padding: 6px 4px; border-bottom: 1px solid #eef2f7; font-size: 13px; }
+  .plan-row b { color: var(--navy); }
+  .plan-row.now { background: #fff6c2; border-radius: 6px; }
+  .rules li { font-size: 13px; margin-bottom: 4px; color: var(--text); }
+  .rules ul { margin: 0; padding-left: 18px; }
+  .rules a { color: var(--blue); }
+
+  .finalize-row { margin: 14px 0 6px; }
+  .finalize-btn { width: 100%; background: var(--red); color: white; border: none; border-radius: 12px; padding: 15px; font-weight: 800; font-size: 16px; }
+
+  .no-results { text-align: center; padding: 24px; color: #cfe0f5; font-size: 14px; }
+  .history-btns { display: flex; gap: 6px; margin-bottom: 10px; }
+  .history-btns .opp-btn { flex: 1; }
+  .game-card { background: white; border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  .game-card summary { padding: 12px; font-weight: 700; font-size: 14px; color: var(--navy); list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .game-card summary::-webkit-details-marker { display: none; }
+  .spread-badge { background: var(--blue); color: white; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 700; }
+  .spread-badge.warn { background: var(--red); }
+  .game-detail { padding: 0 12px 12px; }
+  .game-detail h4 { margin: 8px 0 4px; font-size: 13px; color: var(--navy); }
+  .game-detail .log-row { background: #f3f6fa; color: var(--navy); }
+  .del-game { background: none; border: 1px solid #e3b3ae; color: var(--red); border-radius: 8px; padding: 6px 10px; font-size: 12px; margin-top: 8px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: white; border-radius: 14px; padding: 16px; max-width: 360px; width: 100%; }
+  .modal p { margin: 0 0 12px; font-size: 15px; color: var(--navy); }
+  .modal .row { display: flex; gap: 8px; }
+  .modal button { flex: 1; min-height: 44px; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--navy); color: white; padding: 10px 16px; border-radius: 20px; font-size: 13px; z-index: 1001; display: none; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="header">
+  <h1>🏀 WTAA 4th Grade Boys</h1>
+  <p>CBL Developmental · 4 × 10-min quarters · subs at the 5:00 mark · 8-min minimum</p>
+</div>
+
+<div class="tabs">
+  <button id="tabLiveBtn" class="active">Live Game</button>
+  <button id="tabGamesBtn">Game History</button>
+</div>
+
+<div id="liveView">
+  <div class="game-pick">
+    <select id="gameSelect" aria-label="Scheduled game"></select>
+    <div class="where" id="gameWhere"></div>
+  </div>
+
+  <div class="team-row">
+    <input id="teamNameInput" value="WTAA" aria-label="Our team" />
+    <span class="score-vs">vs</span>
+    <input id="opponentInput" value="Opponent" aria-label="Opponent" />
+  </div>
+
+  <div class="scoreboard"><span id="scoreText">0 - 0</span>
+    <span class="period-tag" id="periodTag">Q1 of 4</span>
+    <div class="fouls-line"><span id="ourFouls"></span><span id="oppFouls"></span></div>
+  </div>
+
+  <div class="alert" id="mercyAlert">25+ point differential reached — running clock for the rest of the game, and the leading team may not fast break (6.4, 7.6).</div>
+  <div class="alert" id="techAlert"></div>
+
+  <div class="clock-bar">
+    <div class="clock-time" id="clockDisplay">10:00</div>
+    <div class="clock-btns">
+      <button class="btn-start" id="startBtn">Start</button>
+      <button class="btn-pause" id="pauseBtn">Pause</button>
+      <button class="btn-reset" id="resetBtn">Reset</button>
+      <button class="btn-next" id="nextBtn">Q2 &rarr;</button>
+    </div>
+    <div class="to-row">
+      <button class="to-btn" id="ourToBtn">Our timeout</button>
+      <button class="to-btn" id="oppToBtn">Their timeout</button>
+    </div>
+    <div class="clock-note">
+      <span>Clock auto-pauses at 5:00 for the sub break. Match it to the scorer's clock with Pause/Start.</span>
+      <label>Min/qtr <input id="minsInput" type="number" value="10" min="1" max="20" /></label>
+    </div>
+  </div>
+
+  <div class="next-panel" id="nextPanel">
+    <h3 id="nextTitle">Starting five</h3>
+    <div class="names" id="nextNames"></div>
+    <button id="nextApplyBtn">Put these 5 on the court</button>
+  </div>
+
+  <div class="panel">
+    <h3>Log a Score or Foul</h3>
+    <div class="score-form">
+      <select id="playerSelect" aria-label="Player"></select>
+      <button class="pts-btn" data-pts="1">+1 FT</button>
+      <button class="pts-btn" data-pts="2">+2</button>
+      <button class="foul-btn" id="foulBtn">Foul</button>
+      <button class="tech-btn" id="techBtn">Tech</button>
+    </div>
+    <div class="opp-row">
+      <span>Opponent:</span>
+      <button class="opp-btn" data-opp="1">+1</button>
+      <button class="opp-btn" data-opp="2">+2</button>
+      <button class="opp-btn" id="oppFoulBtn">Foul</button>
+    </div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+  <div class="court" id="court">
+    <div class="ln three"></div>
+    <div class="ln paint"></div>
+    <div class="ln ft-circle"></div>
+    <div class="ln center-arc"></div>
+    <div class="ln board"></div>
+    <div class="ln hoop"></div>
+  </div>
+
+  <div class="bench-header">
+    <span>Bench <span class="sub">(least playtime first)</span></span>
+    <button class="small-btn" id="rosterBtn">✏️ Roster &amp; attendance</button>
+  </div>
+  <div class="bench" id="bench"></div>
+
+  <div class="roster-edit" id="rosterEdit">
+    <p>One player per line, in the order you want them to rotate. The first 5 here start. Saved on this device.</p>
+    <textarea id="rosterText"></textarea>
+    <h4>Here today</h4>
+    <div class="attend" id="attendList"></div>
+    <div class="row">
+      <button class="cancel-btn" id="rosterCancel">Cancel</button>
+      <button class="save-btn" id="rosterSave">Save</button>
+    </div>
+  </div>
+
+  <div class="summary-toggle">
+    <button id="summaryBtn">📊 Playing time</button>
+    <button id="planBtn">📋 Rotation plan</button>
+    <button id="rulesBtn">📖 Rules</button>
+  </div>
+  <div class="drawer" id="summary">
+    <h3>Playing Time, Points &amp; Fouls</h3>
+    <div class="target" id="targetLine"></div>
+    <div id="summaryList"></div>
+  </div>
+  <div class="drawer" id="plan">
+    <h3>Full-game rotation plan</h3>
+    <div class="target" id="planLine"></div>
+    <div id="planList"></div>
+  </div>
+  <div class="drawer rules" id="rules">
+    <h3>CBL Developmental — quick reference</h3>
+    <ul>
+      <li>4 × 10-min quarters, running clock. Clock stops only for timeouts and injuries.</li>
+      <li>30-second stoppage at 5:00 of every quarter: 5 subs. Subs must be at the table by 5:00.</li>
+      <li>Fewer than 10 players: every bench player must go in at each stoppage.</li>
+      <li>Other subs only for injury, foul-out or ejection. No subs during timeouts (technical).</li>
+      <li>Every player in uniform plays at least 8 minutes.</li>
+      <li>No 3-pointers. Every field goal is 2 points.</li>
+      <li>12-ft free-throw line. Opponent shoots 2 from the 5th team foul in a quarter (not on player- or team-control fouls).</li>
+      <li>No press. Defense stays inside the arc until the ball and both feet cross half-court.</li>
+      <li>1 timeout per half, no carryover. No overtime — ties stand.</li>
+      <li>25-point lead: running clock for the rest of the game, and the leading team can't fast break.</li>
+      <li>Player tech: 1st = 5 game minutes on the bench, 2nd = ejection plus next game.</li>
+      <li>Home team (listed first) brings the scorebook and timekeeper. All first and last names go in the book before tip-off.</li>
+      <li>Fouls out at 5 fouls (PIAA default).</li>
+    </ul>
+    <p style="font-size:12px;margin:8px 0 0;"><a href="https://cblbasketball.org/policies/cbl-rule-book-2026-2027-developmental-division/" target="_blank" rel="noopener">Full rule book (v6.1)</a></p>
+  </div>
+
+  <div class="finalize-row">
+    <button class="finalize-btn" id="finalizeBtn">🏁 Finalize Game</button>
+  </div>
+</div>
+
+<div id="gamesView" style="display:none;">
+  <div id="syncStatus" style="text-align:center;color:#cfe0f5;font-size:12px;margin-bottom:8px;"></div>
+  <div class="history-btns">
+    <button class="opp-btn" id="downloadCsvBtn">⬇️ Download CSV</button>
+    <button class="opp-btn" id="copyCsvBtn">📋 Copy CSV</button>
+  </div>
+  <div id="gamesList"></div>
+</div>
+
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <p id="modalText"></p>
+    <div class="row">
+      <button class="cancel-btn" id="modalNo">Cancel</button>
+      <button class="save-btn" id="modalYes">Yes</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  // ============================================================
+  // OPTIONAL FIREBASE SYNC — paste your web-app config to sync game
+  // history across devices. Leave apiKey blank to save on this device only.
+  // ============================================================
+  const firebaseConfig = {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+  const COLLECTION = 'wtaa_basketball_games';
+  // ============================================================
+
+  if (firebaseConfig.apiKey) {
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const db = getFirestore(initializeApp(firebaseConfig));
+      const col = collection(db, COLLECTION);
+      window.__firebaseSaveGame = (report) => addDoc(col, report);
+      window.__firebaseDeleteGame = (id) => deleteDoc(doc(db, COLLECTION, id));
+      onSnapshot(query(col, orderBy('dateISO', 'desc')), (snap) => {
+        const games = [];
+        snap.forEach(d => games.push({ ...d.data(), id: d.id, cloud: true }));
+        if (window.__onGamesUpdate) window.__onGamesUpdate(games);
+      });
+      window.__firebaseReady = true;
+    } catch (e) {
+      console.warn('Firebase could not load — using this device only.', e);
+    }
+  }
+</script>
+
+<script>
+{
+/* ---------- League rules (CBL Developmental 2026-27) ---------- */
+const PERIODS = 4;
+const MIN_REQUIRED_SEC = 8 * 60;
+const FOUL_OUT = 5;
+const BONUS_AT = 5;
+const MERCY_DIFF = 25;
+
+/* ---------- Season schedule ---------- */
+const SCHEDULE = [
+  ['2026-12-12T15:00', 'BSYB - Debono', 'Bangor Washington Elem School, Main court'],
+  ['2026-12-20T16:00', 'PVYA - Melissa & Tiffany', 'PV Middle School, Old Gym, Main court'],
+  ['2027-01-09T11:00', 'BSYB - Kelly', 'Wilson Area Intermediate School, Court 1'],
+  ['2027-01-17T13:30', 'WGAAA - Borst', 'Wind Gap Middle School, Main court'],
+  ['2027-01-30T11:00', 'PVYA - Kevin & Rob', 'Wilson Area Intermediate School, Court 1'],
+  ['2027-02-07T12:00', 'LVA - Team Nazario', 'Lehigh Valley Academy, Main court'],
+  ['2027-02-13T11:00', 'OMS - Mann', 'Wilson Area Intermediate School, Court 1'],
+  ['2027-02-19T18:00', 'BSYB - Debono', 'Bangor Middle School, Main court'],
+  ['2027-02-20T11:00', 'PVYA - Melissa & Tiffany', 'Wilson Area Intermediate School, Court 1'],
+  ['2027-03-06T11:00', 'OMS - Mann', 'Wilson Area Intermediate School, Court 1']
+].map(([iso, opp, where]) => ({ when: new Date(iso), opp, where }));
+
+/* ---------- Positions (basket at top of court) ---------- */
+const slots = [
+  { id: 'c',  label: 'Center',         x: 64, y: 22 },
+  { id: 'pf', label: 'Power Fwd',      x: 24, y: 30 },
+  { id: 'sf', label: 'Small Fwd',      x: 15, y: 62 },
+  { id: 'sg', label: 'Shooting Guard', x: 85, y: 58 },
+  { id: 'pg', label: 'Point Guard',    x: 50, y: 82 }
+];
+const SAMPLE_ROSTER = ['Brody Green','Caleb Vaxter','Cameron Mathes','Elijah Leh','Huntley Whitlock','Ian Metzgar','Jackson Szmodis','Jalen Bryan','Justin Kang','Liam Purdy','Logan Pickel','Nicholas Alicea','Tarik Kolcalar'];
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+function mkPlayer(name, present) {
+  return { id: Math.random().toString(36).slice(2), name, present: present !== false, slotId: null, sessionStart: null, periodSec: new Array(PERIODS).fill(0) };
+}
+let players = (store.get('wtaa-roster-v2') || SAMPLE_ROSTER.map(n => ({ name: n, present: true }))).map(r => mkPlayer(r.name, r.present));
+const active = () => players.filter(p => p.present);
+
+function initials(name) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return parts.map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+/* ---------- Game state ---------- */
+let period = 1;
+let gameRunning = false;
+let gameStarted = false;
+let remainingSec = 600;
+let periodEndAt = null;
+let intervalId = null;
+let wakeLock = null;
+let subBreakDone = new Set();
+let breakOpen = false;
+let events = []; // { id, team, kind:'score'|'foul'|'tech'|'oppfoul'|'timeout', pts, period, clockLabel, playerId, playerName }
+let mercyHit = false;
+let savedGames = [];
+let localGames = store.get('wtaa-games') || [];
+let currentTab = 'live';
+
+window.__onGamesUpdate = function (games) {
+  savedGames = games.concat(localGames);
+  if (currentTab === 'games') renderGamesList();
+};
+savedGames = localGames.slice();
+
+const periodLenSec = () => (parseFloat($('minsInput').value) || 10) * 60;
+const subMarkSec = () => Math.round(periodLenSec() / 2);
+const halfIdx = (per) => (per <= 2 ? 1 : 2);
+
+async function requestWakeLock() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function releaseWakeLock() { if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; } }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { if (gameRunning) requestWakeLock(); tick(); render(); }
+});
+
+function startClock() {
+  if (gameRunning || remainingSec <= 0) return;
+  gameRunning = true; gameStarted = true; breakOpen = false;
+  periodEndAt = Date.now() + remainingSec * 1000;
+  const now = Date.now();
+  players.forEach(p => { if (p.slotId && !p.sessionStart) p.sessionStart = now; });
+  intervalId = setInterval(tick, 1000);
+  $('minsInput').disabled = true;
+  requestWakeLock();
+  render();
+}
+function stopRunning() {
+  if (gameRunning && periodEndAt) remainingSec = Math.max(0, Math.round((periodEndAt - Date.now()) / 1000));
+  gameRunning = false; periodEndAt = null;
+  clearInterval(intervalId);
+  flushAllSessions();
+  releaseWakeLock();
+}
+function pauseClock() { stopRunning(); render(); }
+function resetClock() {
+  stopRunning();
+  remainingSec = periodLenSec();
+  subBreakDone.delete(period);
+  if (period === 1 && !events.length && players.every(p => p.periodSec.every(s => s === 0))) { gameStarted = false; $('minsInput').disabled = false; }
+  render();
+}
+function nextPeriod() {
+  if (period >= PERIODS) return;
+  stopRunning();
+  period += 1;
+  remainingSec = periodLenSec();
+  breakOpen = true;
+  render();
+}
+function tick() {
+  if (!periodEndAt) return;
+  remainingSec = Math.max(0, Math.round((periodEndAt - Date.now()) / 1000));
+  const mark = subMarkSec();
+  if (!subBreakDone.has(period) && remainingSec <= mark && remainingSec > 0) {
+    subBreakDone.add(period);
+    stopRunning();
+    remainingSec = mark;
+    breakOpen = true;
+    toast('5:00 sub break — make 5 subs');
+  } else if (remainingSec <= 0) {
+    stopRunning();
+    breakOpen = period < PERIODS;
+    toast(period < PERIODS ? 'End of Q' + period : 'End of game — finalize when ready');
+  }
+  render();
+}
+
+function flushSession(p) {
+  if (p.sessionStart) { p.periodSec[period - 1] += Math.floor((Date.now() - p.sessionStart) / 1000); p.sessionStart = null; }
+}
+function flushAllSessions() { players.forEach(flushSession); }
+
+function fmtClock(sec) { const m = Math.floor(sec / 60), s = sec % 60; return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); }
+function fmtMin(sec) { const m = Math.floor(sec / 60), s = sec % 60; return m + ':' + String(s).padStart(2, '0'); }
+function liveTotal(p) { let sec = p.periodSec.reduce((a, b) => a + b, 0); if (p.sessionStart) sec += Math.floor((Date.now() - p.sessionStart) / 1000); return sec; }
+const countKind = (p, kind) => events.filter(e => e.kind === kind && e.playerId === p.id).length;
+const pointsOf = (p) => events.filter(e => e.kind === 'score' && e.playerId === p.id).reduce((a, e) => a + e.pts, 0);
+const foulsOf = (p) => countKind(p, 'foul');
+const techsOf = (p) => countKind(p, 'tech');
+const isOut = (p) => foulsOf(p) >= FOUL_OUT || techsOf(p) >= 2;
+const scoreUs = () => events.filter(e => e.team === 'us' && e.kind === 'score').reduce((a, e) => a + e.pts, 0);
+const scoreOpp = () => events.filter(e => e.team === 'opp' && e.kind === 'score').reduce((a, e) => a + e.pts, 0);
+
+/* ---------- Court placement ---------- */
+function playerInSlot(slotId) { return players.find(p => p.slotId === slotId); }
+function putOnCourt(player, slotId) {
+  const occupant = playerInSlot(slotId);
+  if (occupant && occupant.id !== player.id) {
+    const oldSlot = player.slotId;
+    moveOff(occupant);
+    if (oldSlot) { occupant.slotId = oldSlot; if (gameRunning) occupant.sessionStart = Date.now(); }
+  }
+  const wasOn = !!player.slotId;
+  player.slotId = slotId;
+  if (!wasOn && gameRunning && !player.sessionStart) player.sessionStart = Date.now();
+  if (isOut(player)) toast(player.name + (techsOf(player) >= 2 ? ' is ejected' : ' has fouled out'));
+}
+function moveOff(player) { flushSession(player); player.slotId = null; }
+
+/* ---------- Next-five suggestion (follows rule 6.7.1) ---------- */
+function orderIdx(p) { return players.indexOf(p); }
+function byTime(arr) { return arr.slice().sort((a, b) => liveTotal(a) - liveTotal(b) || orderIdx(a) - orderIdx(b)); }
+function suggestNext() {
+  const avail = active().filter(p => !isOut(p));
+  const onCourt = avail.filter(p => p.slotId);
+  const bench = avail.filter(p => !p.slotId);
+  const fresh = !gameStarted && !onCourt.length && avail.every(p => liveTotal(p) === 0);
+  if (fresh) return avail.slice(0, 5);
+  if (bench.length >= 5) return byTime(bench).slice(0, 5);
+  return bench.concat(byTime(onCourt).slice(0, 5 - bench.length));
+}
+function applySuggestion() {
+  const next = suggestNext();
+  const ids = new Set(next.map(p => p.id));
+  players.forEach(p => { if (p.slotId && !ids.has(p.id)) moveOff(p); });
+  const free = slots.filter(s => !playerInSlot(s.id)).map(s => s.id);
+  next.forEach(p => { if (!p.slotId && free.length) putOnCourt(p, free.shift()); });
+  render();
+}
+
+/* ---------- Scoring & fouls ---------- */
+function populatePlayerSelect() {
+  const sel = $('playerSelect');
+  const prev = sel.value;
+  const onCourt = players.filter(p => p.slotId).sort((a, b) => a.name.localeCompare(b.name));
+  const bench = active().filter(p => !p.slotId).sort((a, b) => a.name.localeCompare(b.name));
+  const opt = p => `<option value="${p.id}">${esc(p.name)}</option>`;
+  sel.innerHTML = (onCourt.length ? `<optgroup label="On court">${onCourt.map(opt).join('')}</optgroup>` : '')
+    + `<optgroup label="Bench">${bench.map(opt).join('')}</optgroup>`;
+  if (players.some(p => p.id === prev)) sel.value = prev;
+}
+const selectedPlayer = () => players.find(p => p.id === $('playerSelect').value);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function addEvent(e) { events.push({ id: newId(), period, clockLabel: fmtClock(remainingSec), ...e }); checkMercy(); render(); }
+function checkMercy() { if (Math.abs(scoreUs() - scoreOpp()) >= MERCY_DIFF && !mercyHit) { mercyHit = true; toast('25-point differential — running clock rest of game'); } }
+
+function logScore(pts) { const p = selectedPlayer(); if (p) addEvent({ team: 'us', kind: 'score', pts, playerId: p.id, playerName: p.name }); }
+function logFoul() {
+  const p = selectedPlayer(); if (!p) return;
+  addEvent({ team: 'us', kind: 'foul', pts: 0, playerId: p.id, playerName: p.name });
+  const f = foulsOf(p);
+  if (f >= FOUL_OUT) toast(p.name + ' fouled out (' + f + ') — sub allowed now');
+  else if (f === FOUL_OUT - 1) toast(p.name + ' has ' + f + ' fouls');
+  const tf = teamFouls('us');
+  if (tf === BONUS_AT) toast('5th team foul — opponent shoots 2 from here this quarter');
+}
+function logTech() {
+  const p = selectedPlayer(); if (!p) return;
+  addEvent({ team: 'us', kind: 'tech', pts: 0, playerId: p.id, playerName: p.name });
+  if (techsOf(p) >= 2) { if (p.slotId) moveOff(p); toast(p.name + ' ejected — also sits next game'); render(); }
+  else toast(p.name + ': technical — sits 5 game minutes');
+}
+const logOpp = (pts) => addEvent({ team: 'opp', kind: 'score', pts, playerId: null, playerName: 'Opponent' });
+const logOppFoul = () => { addEvent({ team: 'opp', kind: 'oppfoul', pts: 0, playerId: null, playerName: 'Opponent' }); if (teamFouls('opp') === BONUS_AT) toast("Opponent's 5th foul — we shoot 2 from here this quarter"); };
+function teamFouls(team) { return events.filter(e => e.period === period && (team === 'us' ? e.kind === 'foul' : e.kind === 'oppfoul')).length; }
+function toUsed(team, half) { return events.some(e => e.kind === 'timeout' && e.team === team && halfIdx(e.period) === half); }
+function toggleTimeout(team) {
+  const h = halfIdx(period);
+  const existing = events.find(e => e.kind === 'timeout' && e.team === team && halfIdx(e.period) === h);
+  if (existing) { removeEvent(existing.id); return; }
+  stopRunning();
+  addEvent({ team, kind: 'timeout', pts: 0, playerId: null, playerName: team === 'us' ? $('teamNameInput').value : 'Opponent' });
+  toast('Timeout — no subs allowed during a timeout');
+}
+function removeEvent(id) {
+  events = events.filter(e => e.id !== id);
+  if (Math.abs(scoreUs() - scoreOpp()) < MERCY_DIFF && !events.length) mercyHit = false;
+  render();
+}
+
+function eventText(e, q) {
+  const when = 'Q' + q + ', ' + e.clockLabel + ' left';
+  if (e.kind === 'timeout') return `⏱️ Timeout — ${e.team === 'us' ? 'us' : 'opponent'} · ${when}`;
+  if (e.kind === 'tech') return `⛔ Technical — ${esc(e.playerName)} · ${when}`;
+  if (e.kind === 'foul') return `🟥 Foul — ${esc(e.playerName)} · ${when}`;
+  if (e.kind === 'oppfoul') return `🟧 Opponent foul · ${when}`;
+  if (e.team === 'opp') return `❌ Opponent +${e.pts} · ${when}`;
+  return `🏀 ${esc(e.playerName)} +${e.pts} · ${when}`;
+}
+
+/* ---------- Render ---------- */
+function render() {
+  $('clockDisplay').textContent = fmtClock(remainingSec);
+  $('periodTag').textContent = 'Q' + period + ' of ' + PERIODS + (subBreakDone.has(period) ? ' · 2nd half of quarter' : '');
+  const nb = $('nextBtn');
+  nb.disabled = period >= PERIODS;
+  nb.style.opacity = nb.disabled ? 0.4 : 1;
+  nb.innerHTML = period >= PERIODS ? 'Final qtr' : 'Q' + (period + 1) + ' &rarr;';
+
+  $('scoreText').textContent = scoreUs() + ' - ' + scoreOpp();
+  const tfU = teamFouls('us'), tfO = teamFouls('opp');
+  $('ourFouls').innerHTML = 'Our fouls Q' + period + ': ' + tfU + (tfU >= BONUS_AT ? ' <span class="bonus">THEY SHOOT 2</span>' : '');
+  $('oppFouls').innerHTML = 'Their fouls: ' + tfO + (tfO >= BONUS_AT ? ' <span class="bonus">WE SHOOT 2</span>' : '');
+  $('mercyAlert').classList.toggle('show', mercyHit);
+
+  const techPlayers = active().filter(p => techsOf(p) > 0);
+  $('techAlert').classList.toggle('show', techPlayers.length > 0);
+  $('techAlert').textContent = techPlayers.map(p => p.name + (techsOf(p) >= 2 ? ': ejected (also misses next game)' : ': 1 technical — 5 game minutes on the bench')).join(' · ');
+
+  const h = halfIdx(period);
+  const half = h === 1 ? '1st half' : '2nd half';
+  $('ourToBtn').textContent = 'Our timeout (' + half + ')' + (toUsed('us', h) ? ' — used' : '');
+  $('oppToBtn').textContent = 'Their timeout (' + half + ')' + (toUsed('opp', h) ? ' — used' : '');
+  $('ourToBtn').classList.toggle('used', toUsed('us', h));
+  $('oppToBtn').classList.toggle('used', toUsed('opp', h));
+
+  // next five
+  const np = $('nextPanel');
+  const fresh = !gameStarted && !players.some(p => p.slotId) && active().every(p => liveTotal(p) === 0);
+  const atBreak = !gameRunning && (breakOpen || fresh);
+  const next = suggestNext();
+  const onCourtIds = players.filter(p => p.slotId).map(p => p.id).sort().join();
+  const same = next.map(p => p.id).sort().join() === onCourtIds;
+  np.classList.toggle('hidden', !atBreak || same || !next.length);
+  $('nextTitle').textContent = fresh ? 'Starting five (first 5 on your roster)' : 'Suggested next 5 — least minutes first';
+  $('nextNames').textContent = next.map(p => p.name + (fresh ? '' : ' (' + fmtMin(liveTotal(p)) + ')')).join(', ');
+
+  $('logList').innerHTML = events.length
+    ? events.slice().reverse().map(e => `<div class="log-row"><span>${eventText(e, e.period)}</span><button class="del" data-del="${e.id}" aria-label="Remove">&times;</button></div>`).join('')
+    : '<div class="log-row" style="justify-content:center;">Nothing logged yet</div>';
+
+  document.querySelectorAll('.slot').forEach(el => el.remove());
+  const court = $('court');
+  slots.forEach(slot => {
+    const el = document.createElement('div');
+    el.className = 'slot';
+    el.dataset.slotId = slot.id;
+    el.style.left = slot.x + '%';
+    el.style.top = slot.y + '%';
+    const occ = playerInSlot(slot.id);
+    if (occ) { el.classList.add('filled'); el.appendChild(buildChip(occ, true)); }
+    else el.textContent = slot.label;
+    const lab = document.createElement('div');
+    lab.className = 'pos-label';
+    lab.textContent = occ ? slot.label : '';
+    el.appendChild(lab);
+    court.appendChild(el);
+  });
+
+  const bench = $('bench');
+  bench.innerHTML = '';
+  const benchPlayers = byTime(active().filter(p => !p.slotId));
+  benchPlayers.forEach(p => {
+    const wrap = document.createElement('div');
+    wrap.className = 'bench-chip-wrap' + (liveTotal(p) < MIN_REQUIRED_SEC ? ' needs-time' : '');
+    wrap.appendChild(buildChip(p, false));
+    const n = document.createElement('div'); n.className = 'bench-name'; n.textContent = p.name;
+    const t = document.createElement('div'); t.className = 'bench-total'; t.textContent = fmtMin(liveTotal(p));
+    wrap.appendChild(n); wrap.appendChild(t);
+    bench.appendChild(wrap);
+  });
+  if (!benchPlayers.length) bench.innerHTML = '<div style="color:#cfe0f5;font-size:13px;align-self:center;">Everyone is on the court</div>';
+
+  renderSummary();
+  renderPlan();
+  populatePlayerSelect();
+}
+
+function buildChip(player, onCourt) {
+  const chip = document.createElement('div');
+  chip.className = 'chip' + (onCourt ? ' on-court' : '') + (isOut(player) ? ' out' : '');
+  chip.dataset.playerId = player.id;
+  const f = foulsOf(player), t = techsOf(player);
+  const badge = t ? `T${t}${f ? '·F' + f : ''}` : (f ? 'F' + f : '');
+  chip.innerHTML = `<div class="initials">${esc(initials(player.name))}</div>`
+    + (onCourt ? `<div class="shift-clock">${fmtMin(liveTotal(player))}</div>` : '')
+    + (badge ? `<div class="fouls${(f >= FOUL_OUT - 1 || t) ? ' danger' : ''}">${badge}</div>` : '');
+  attachDrag(chip, player);
+  return chip;
+}
+
+function renderSummary() {
+  const n = active().length;
+  const fair = (PERIODS * periodLenSec() / 60 * 5) / Math.max(n, 1);
+  $('targetLine').textContent = `League minimum 8:00 each · fair share about ${fair.toFixed(1)} min (${n} players here)`;
+  const sorted = active().slice().sort((a, b) => liveTotal(b) - liveTotal(a));
+  $('summaryList').innerHTML = sorted.map(p => {
+    const t = liveTotal(p);
+    const met = t >= MIN_REQUIRED_SEC;
+    const need = met ? '' : ` · needs ${fmtMin(MIN_REQUIRED_SEC - t)}`;
+    return `<div class="summary-row ${met ? 'met' : 'low'}"><span class="sname">${esc(p.name)}${p.slotId ? ' 🟢' : ''}</span><span class="sstats">${pointsOf(p)} pts · ${foulsOf(p)} F${need}</span><span class="stotal">${fmtMin(t)}</span></div>`;
+  }).join('');
+}
+
+function renderPlan() {
+  const list = active();
+  const n = list.length;
+  if (n < 5) { $('planLine').textContent = 'Need at least 5 players here.'; $('planList').innerHTML = ''; return; }
+  const segMin = periodLenSec() / 120;
+  const shifts = PERIODS * 2;
+  const counts = new Array(n).fill(0);
+  const rows = [];
+  for (let k = 0; k < shifts; k++) {
+    const who = [];
+    for (let j = 0; j < 5; j++) { const i = (5 * k + j) % n; who.push(list[i].name); counts[i]++; }
+    const q = Math.floor(k / 2) + 1;
+    const label = 'Q' + q + (k % 2 ? ' 2nd' : ' 1st') + ' half';
+    const isNow = q === period && (k % 2 === 1) === subBreakDone.has(period);
+    rows.push(`<div class="plan-row${isNow ? ' now' : ''}"><b>${label}</b><span>${who.map(esc).join(', ')}</span></div>`);
+  }
+  const mins = counts.map(c => c * segMin * 1);
+  const lo = Math.min(...mins), hi = Math.max(...mins);
+  $('planLine').textContent = `Based on roster order, ${segMin}-min shifts. Everyone gets ${lo === hi ? lo : lo + '–' + hi} min. The "Suggested next 5" button adjusts live for fouls and injuries.`;
+  $('planList').innerHTML = rows.join('');
+}
+
+/* ---------- Drag & drop ---------- */
+let dragState = null;
+function attachDrag(chipEl, player) {
+  chipEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const rect = chipEl.getBoundingClientRect();
+    const ghost = chipEl.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.style.left = (rect.left + rect.width / 2) + 'px';
+    ghost.style.top = (rect.top + rect.height / 2) + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    document.body.appendChild(ghost);
+    chipEl.style.visibility = 'hidden';
+    dragState = { player, ghost };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp, { once: true });
+  });
+}
+function onMove(e) {
+  if (!dragState) return;
+  dragState.ghost.style.left = e.clientX + 'px';
+  dragState.ghost.style.top = e.clientY + 'px';
+  document.querySelectorAll('.slot, .bench').forEach(el => el.classList.remove('drop-hover'));
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const s = under && under.closest('.slot'), b = under && under.closest('.bench');
+  if (s) s.classList.add('drop-hover'); else if (b) b.classList.add('drop-hover');
+}
+function onUp(e) {
+  document.removeEventListener('pointermove', onMove);
+  document.querySelectorAll('.slot, .bench').forEach(el => el.classList.remove('drop-hover'));
+  if (dragState) {
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const s = under && under.closest('.slot'), b = under && under.closest('.bench');
+    if (s) putOnCourt(dragState.player, s.dataset.slotId);
+    else if (b) moveOff(dragState.player);
+    dragState.ghost.remove();
+    dragState = null;
+  }
+  render();
+}
+
+setInterval(() => {
+  if (gameRunning && currentTab === 'live' && !dragState) {
+    document.querySelectorAll('.chip.on-court .shift-clock').forEach(el => {
+      const p = players.find(pl => pl.id === el.closest('.chip').dataset.playerId);
+      if (p) el.textContent = fmtMin(liveTotal(p));
+    });
+  }
+}, 1000);
+
+/* ---------- Roster & attendance ---------- */
+function renderAttend() {
+  $('attendList').innerHTML = players.map(p => `<label><input type="checkbox" data-att="${p.id}" ${p.present ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
+}
+function openRoster() { $('rosterText').value = players.map(p => p.name).join('\n'); renderAttend(); $('rosterEdit').classList.add('open'); }
+function saveRoster() {
+  const names = $('rosterText').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!names.length) { toast('Add at least one player'); return; }
+  const presentMap = {};
+  document.querySelectorAll('[data-att]').forEach(cb => { const p = players.find(x => x.id === cb.dataset.att); if (p) presentMap[p.name] = cb.checked; });
+  const blocked = players.find(p => p.slotId && (!names.includes(p.name) || presentMap[p.name] === false));
+  if (blocked) { toast('Move ' + blocked.name + ' to the bench first'); return; }
+  players = names.map(n => {
+    const p = players.find(x => x.name === n) || mkPlayer(n, true);
+    if (n in presentMap) p.present = presentMap[n];
+    return p;
+  });
+  store.set('wtaa-roster-v2', players.map(p => ({ name: p.name, present: p.present })));
+  $('rosterEdit').classList.remove('open');
+  render();
+}
+
+/* ---------- Schedule picker ---------- */
+function fmtGame(g) {
+  return g.when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' +
+    g.when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + ' — ' + g.opp;
+}
+function initSchedule() {
+  const sel = $('gameSelect');
+  sel.innerHTML = SCHEDULE.map((g, i) => `<option value="${i}">${esc(fmtGame(g))}</option>`).join('') + '<option value="other">Other game / scrimmage</option>';
+  const now = Date.now();
+  const nextIdx = SCHEDULE.findIndex(g => g.when.getTime() + 3 * 3600e3 >= now);
+  sel.value = nextIdx >= 0 ? String(nextIdx) : 'other';
+  applyGame();
+}
+function applyGame() {
+  const v = $('gameSelect').value;
+  if (v === 'other') { $('gameWhere').textContent = 'Enter the opponent name below'; return; }
+  const g = SCHEDULE[+v];
+  $('opponentInput').value = g.opp;
+  $('gameWhere').textContent = '📍 ' + g.where;
+}
+
+/* ---------- Tabs ---------- */
+function switchTab(tab) {
+  currentTab = tab;
+  $('liveView').style.display = tab === 'live' ? 'block' : 'none';
+  $('gamesView').style.display = tab === 'games' ? 'block' : 'none';
+  $('tabLiveBtn').classList.toggle('active', tab === 'live');
+  $('tabGamesBtn').classList.toggle('active', tab === 'games');
+  if (tab === 'games') {
+    $('syncStatus').textContent = window.__firebaseReady ? '🟢 Synced live across devices' : '⚪ Saved on this device only';
+    renderGamesList();
+  }
+}
+
+/* ---------- Finalize & history ---------- */
+function buildReport() {
+  const rows = active().map(p => {
+    const total = p.periodSec.reduce((a, b) => a + b, 0);
+    return {
+      name: p.name,
+      periodMin: p.periodSec.map(s => +(s / 60).toFixed(1)),
+      totalMin: +(total / 60).toFixed(1),
+      met8: total >= MIN_REQUIRED_SEC,
+      points: pointsOf(p), fouls: foulsOf(p), techs: techsOf(p)
+    };
+  }).sort((a, b) => b.totalMin - a.totalMin);
+  const totals = rows.map(r => r.totalMin);
+  const now = new Date();
+  const gv = $('gameSelect').value;
+  return {
+    id: now.getTime().toString(36),
+    date: now.toLocaleString(),
+    dateISO: now.toISOString(),
+    teamName: $('teamNameInput').value || 'WTAA',
+    opponentName: $('opponentInput').value || 'Opponent',
+    location: gv === 'other' ? '' : SCHEDULE[+gv].where,
+    ourPts: scoreUs(), oppPts: scoreOpp(),
+    periodLengthMin: periodLenSec() / 60,
+    absent: players.filter(p => !p.present).map(p => p.name),
+    events: events.map(e => ({ ...e })),
+    players: rows,
+    under8: rows.filter(r => !r.met8).map(r => r.name),
+    minMin: Math.min(...totals), maxMin: Math.max(...totals),
+    spreadMin: +(Math.max(...totals) - Math.min(...totals)).toFixed(1)
+  };
+}
+
+function resetForNewGame() {
+  period = 1; gameRunning = false; gameStarted = false; mercyHit = false; breakOpen = false;
+  clearInterval(intervalId);
+  subBreakDone = new Set();
+  remainingSec = periodLenSec();
+  events = [];
+  players.forEach(p => { p.slotId = null; p.sessionStart = null; p.periodSec = new Array(PERIODS).fill(0); });
+  $('minsInput').disabled = false;
+}
+
+async function finalizeGame() {
+  stopRunning();
+  const short = active().filter(p => liveTotal(p) < MIN_REQUIRED_SEC).map(p => p.name);
+  const warn = short.length ? ` Heads up: ${short.join(', ')} ${short.length > 1 ? 'are' : 'is'} under 8 minutes.` : '';
+  if (!(await confirmBox('Finalize this game? It saves the report to Game History and clears the board.' + warn))) { render(); return; }
+  const report = buildReport();
+  let savedToCloud = false;
+  if (window.__firebaseSaveGame) {
+    try { await window.__firebaseSaveGame(report); savedToCloud = true; } catch (e) { console.warn('Cloud save failed, saving locally.', e); }
+  }
+  if (!savedToCloud) {
+    localGames.unshift(report);
+    store.set('wtaa-games', localGames);
+    savedGames.unshift(report);
+  }
+  resetForNewGame();
+  const sel = $('gameSelect');
+  if (sel.value !== 'other' && +sel.value < SCHEDULE.length - 1) { sel.value = String(+sel.value + 1); applyGame(); }
+  render();
+  switchTab('games');
+}
+
+async function deleteGame(id) {
+  if (!(await confirmBox('Delete this game from history? This cannot be undone.'))) return;
+  const g = savedGames.find(x => x.id === id);
+  if (g && g.cloud && window.__firebaseDeleteGame) { try { await window.__firebaseDeleteGame(id); } catch (e) { toast('Could not delete from cloud'); } return; }
+  localGames = localGames.filter(x => x.id !== id);
+  savedGames = savedGames.filter(x => x.id !== id);
+  store.set('wtaa-games', localGames);
+  renderGamesList();
+}
+
+function gameCardHtml(g) {
+  const evHtml = g.events.length ? g.events.map(e => `<div class="log-row">${eventText(e, e.period)}</div>`).join('') : '<div class="log-row">Nothing logged.</div>';
+  const playersHtml = g.players.map(p => `
+    <div class="summary-row ${p.met8 ? 'met' : 'low'}">
+      <span class="sname">${esc(p.name)}</span>
+      <span class="sstats">${p.points} pts · ${p.fouls} F${p.techs ? ' · ' + p.techs + ' T' : ''} · ${p.periodMin.map((m, i) => 'Q' + (i + 1) + ' ' + m).join(', ')}</span>
+      <span class="stotal">${p.totalMin}m</span>
+    </div>`).join('');
+  const under = g.under8 && g.under8.length;
+  return `
+  <details class="game-card">
+    <summary>${esc(g.date)} — ${esc(g.teamName)} ${g.ourPts}-${g.oppPts} ${esc(g.opponentName)}
+      <span class="spread-badge${under ? ' warn' : ''}">${under ? g.under8.length + ' under 8 min' : 'all 8+ min'}</span></summary>
+    <div class="game-detail">
+      ${g.location ? `<div style="font-size:12px;color:#4a5d73;">📍 ${esc(g.location)}</div>` : ''}
+      ${g.absent && g.absent.length ? `<div style="font-size:12px;color:#4a5d73;">Absent: ${g.absent.map(esc).join(', ')}</div>` : ''}
+      <h4>Scoring, Fouls &amp; Timeouts</h4>
+      ${evHtml}
+      <h4>Playing Time (${g.periodLengthMin}-min quarters · spread ${g.spreadMin}m)</h4>
+      ${playersHtml}
+      <button class="del-game" data-delgame="${esc(g.id)}">Delete game</button>
+    </div>
+  </details>`;
+}
+function renderGamesList() {
+  const c = $('gamesList');
+  c.innerHTML = savedGames.length ? savedGames.map(gameCardHtml).join('') : '<div class="no-results">No games finalized yet. Play a game and hit "Finalize Game" to see the report here.</div>';
+}
+
+function buildCsv() {
+  const rows = [['Date', 'Team', 'Opponent', 'Location', 'Our Pts', 'Opp Pts', 'Player', 'Q1 Min', 'Q2 Min', 'Q3 Min', 'Q4 Min', 'Total Min', 'Met 8 Min', 'Points', 'Fouls', 'Techs']];
+  savedGames.forEach(g => g.players.forEach(p => {
+    rows.push([g.date, g.teamName, g.opponentName, g.location || '', g.ourPts, g.oppPts, p.name, ...[0, 1, 2, 3].map(i => p.periodMin[i] ?? ''), p.totalMin, p.met8 ? 'Yes' : 'No', p.points, p.fouls, p.techs || 0]);
+  }));
+  return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+function downloadCsv() {
+  if (!savedGames.length) { toast('No finalized games yet'); return; }
+  try {
+    const url = URL.createObjectURL(new Blob([buildCsv()], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'wtaa-4th-boys-game-history.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { toast('Download blocked here — use Copy CSV'); }
+}
+async function copyCsv() {
+  if (!savedGames.length) { toast('No finalized games yet'); return; }
+  try { await navigator.clipboard.writeText(buildCsv()); toast('CSV copied'); } catch (e) { toast('Copy not allowed here'); }
+}
+
+/* ---------- Small UI helpers ---------- */
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+function confirmBox(msg) {
+  return new Promise(resolve => {
+    $('modalText').textContent = msg;
+    $('modalBg').classList.add('open');
+    const done = (v) => { $('modalBg').classList.remove('open'); $('modalYes').onclick = $('modalNo').onclick = null; resolve(v); };
+    $('modalYes').onclick = () => done(true);
+    $('modalNo').onclick = () => done(false);
+  });
+}
+const toggleDrawer = (id) => $(id).classList.toggle('open');
+
+/* ---------- Wire up ---------- */
+$('tabLiveBtn').addEventListener('click', () => switchTab('live'));
+$('tabGamesBtn').addEventListener('click', () => switchTab('games'));
+$('startBtn').addEventListener('click', startClock);
+$('pauseBtn').addEventListener('click', pauseClock);
+$('resetBtn').addEventListener('click', resetClock);
+$('nextBtn').addEventListener('click', nextPeriod);
+$('ourToBtn').addEventListener('click', () => toggleTimeout('us'));
+$('oppToBtn').addEventListener('click', () => toggleTimeout('opp'));
+$('nextApplyBtn').addEventListener('click', applySuggestion);
+$('minsInput').addEventListener('change', () => { if (!gameStarted) { remainingSec = periodLenSec(); render(); } });
+$('gameSelect').addEventListener('change', applyGame);
+document.querySelectorAll('.pts-btn').forEach(b => b.addEventListener('click', () => logScore(+b.dataset.pts)));
+document.querySelectorAll('[data-opp]').forEach(b => b.addEventListener('click', () => logOpp(+b.dataset.opp)));
+$('foulBtn').addEventListener('click', logFoul);
+$('techBtn').addEventListener('click', logTech);
+$('oppFoulBtn').addEventListener('click', logOppFoul);
+$('logList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) removeEvent(b.dataset.del); });
+$('rosterBtn').addEventListener('click', openRoster);
+$('rosterCancel').addEventListener('click', () => $('rosterEdit').classList.remove('open'));
+$('rosterSave').addEventListener('click', saveRoster);
+$('summaryBtn').addEventListener('click', () => toggleDrawer('summary'));
+$('planBtn').addEventListener('click', () => toggleDrawer('plan'));
+$('rulesBtn').addEventListener('click', () => toggleDrawer('rules'));
+$('finalizeBtn').addEventListener('click', finalizeGame);
+$('downloadCsvBtn').addEventListener('click', downloadCsv);
+$('copyCsvBtn').addEventListener('click', copyCsv);
+$('gamesList').addEventListener('click', e => { const b = e.target.closest('[data-delgame]'); if (b) deleteGame(b.dataset.delgame); });
+
+/* ---------- Init ---------- */
+initSchedule();
+remainingSec = periodLenSec();
+render();
+}
+</script>
+</body>
+</html>
