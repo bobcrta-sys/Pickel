@@ -81,10 +81,10 @@
   .center-arc { left: 38%; bottom: -12%; width: 24%; height: 24%; border-radius: 50%; }
   .hoop { left: 50%; top: 5%; width: 18px; height: 18px; transform: translateX(-50%); border-radius: 50%; border-color: #ff6a00 !important; border-width: 3px !important; }
   .board { left: 40%; top: 3%; width: 20%; height: 0; border-width: 2px 0 0 0 !important; }
-  .slot { position: absolute; width: 66px; height: 66px; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,0.8); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; font-weight: 800; text-align: center; line-height: 1.1; padding: 4px; background: rgba(0,40,85,0.25); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .slot { position: absolute; width: 66px; height: 66px; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,0.8); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; color: white; font-weight: 800; text-align: center; line-height: 1.1; padding: 4px; background: rgba(0,40,85,0.25); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   .slot.filled { border-style: solid; border-color: var(--yellow); background: none; }
   .slot.drop-hover { background: rgba(255,212,0,0.45); }
-  .slot .pos-label { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 10px; white-space: nowrap; }
+  .slot .pos-label { position: absolute; bottom: -17px; left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; }
 
   .chip { position: relative; width: 60px; height: 60px; border-radius: 50%; background: white; border: 3px solid var(--blue); display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0,0,0,0.3); text-shadow: none; }
   .chip.on-court { border-color: var(--yellow-dark); }
@@ -393,12 +393,13 @@ const SCHEDULE = [
 ].map(([iso, opp, where]) => ({ when: new Date(iso), opp, where }));
 
 /* ---------- Positions (basket at top of court) ---------- */
+// Numbered positions. 4 and 5 sit on the low blocks, mirrored across the lane.
 const slots = [
-  { id: 'c',  label: 'Center',         x: 64, y: 22 },
-  { id: 'pf', label: 'Power Fwd',      x: 24, y: 30 },
-  { id: 'sf', label: 'Small Fwd',      x: 15, y: 62 },
-  { id: 'sg', label: 'Shooting Guard', x: 85, y: 58 },
-  { id: 'pg', label: 'Point Guard',    x: 50, y: 82 }
+  { id: 'pg', label: '1', x: 50, y: 82 },
+  { id: 'sg', label: '2', x: 85, y: 58 },
+  { id: 'sf', label: '3', x: 15, y: 58 },
+  { id: 'c',  label: '4', x: 76, y: 17 },
+  { id: 'pf', label: '5', x: 24, y: 17 }
 ];
 const SAMPLE_ROSTER = ['Brody G.','Caleb V.','Cameron M.','Elijah L.','Huntley W.','Ian M.','Jackson S.','Jalen B.','Justin K.','Liam P.','Logan P.','Nicholas A.','Tarik K.'];
 
