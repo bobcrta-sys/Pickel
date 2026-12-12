@@ -18,7 +18,8 @@
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-  .header { text-align: center; color: var(--yellow); margin-bottom: 6px; }
+  .header { text-align: center; color: var(--yellow); margin-bottom: 6px; position: relative; padding: 0 64px; }
+  .help-btn { position: absolute; right: 0; top: -2px; min-height: 34px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 16px; background: rgba(255,255,255,0.18); color: white; font-size: 13px; font-weight: 700; text-decoration: none; }
   .header h1 { margin: 0; font-size: 20px; }
   .header p { margin: 2px 0 0; color: #cfe0f5; font-size: 12px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -185,6 +186,7 @@
 <div id="app">
 
 <div class="header">
+  <a class="help-btn" href="https://bobcrta-sys.github.io/Pickel/guide.html">❓ Help</a>
   <h1>🏀 WTAA 4th Grade Boys</h1>
   <p>CBL Developmental · 4 × 10-min quarters · subs at the 5:00 mark · 8-min minimum</p>
 </div>

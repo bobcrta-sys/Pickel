@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coach's Guide — Basketball Game Tracker</title>
+<style>
+  :root { --navy:#002855; --blue:#1f5fa8; --yellow:#ffd400; --ink:#14283f; --muted:#4a5d73; --line:#d5deea; --soft:#f3f6fa; --red:#c0392b; --green:#1e7a1e; }
+  * { box-sizing: border-box; min-width: 0; }
+  html { scroll-padding-top: 64px; }
+  body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: white; overflow-x: clip; }
+  a { color: var(--blue); }
+  header { background: var(--navy); color: white; padding: 18px 16px 16px; }
+  header .wrap { max-width: 760px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 30px; line-height: 1.1; color: var(--yellow); }
+  header p { margin: 6px 0 0; color: #cfe0f5; font-size: 15px; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin-top: 12px; background: var(--yellow); color: var(--navy); border-radius: 10px; font-weight: 800; text-decoration: none; }
+  nav { position: sticky; top: 0; z-index: 5; background: white; border-bottom: 1px solid var(--line); }
+  nav .scroll { max-width: 760px; margin: 0 auto; display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; }
+  nav a { flex: none; padding: 7px 12px; border-radius: 16px; background: var(--soft); color: var(--navy); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  main { max-width: 760px; margin: 0 auto; padding: 4px 16px 40px; }
+  section { padding-top: 18px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  section:last-child { border-bottom: none; }
+  h2 { font-size: 22px; line-height: 1.2; color: var(--navy); margin: 0 0 6px; }
+  .lead { margin: 0 0 10px; font-weight: 600; }
+  ol, ul { padding-left: 22px; margin: 8px 0; }
+  li { margin-bottom: 7px; }
+  b { color: var(--navy); }
+  .rules { background: var(--soft); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0; }
+  th, td { border: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--navy); color: white; }
+  tr:nth-child(even) td { background: var(--soft); }
+  .court-wrap { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 14px; align-items: center; margin: 10px 0; }
+  @media (max-width: 520px) { .court-wrap { grid-template-columns: minmax(0, 1fr); } .court-wrap svg { max-width: 240px; margin: 0 auto; } }
+  .court-wrap svg { width: 100%; height: auto; display: block; }
+  .note { font-size: 14px; color: var(--muted); }
+  .key { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 6px; background: var(--yellow); color: var(--navy); font-weight: 800; text-align: center; }
+  footer { max-width: 760px; margin: 0 auto; padding: 0 16px 30px; font-size: 14px; color: var(--muted); }
+  a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Basketball Game Tracker — Coach's Guide</h1>
+  <p>CBL Developmental · 4 × 10-minute quarters · subs at the 5:00 mark · 8-minute minimum for every player</p>
+  <a class="back" href="./">← Back to the tracker</a>
+</div></header>
+
+<nav aria-label="Sections"><div class="scroll">
+  <a href="#open">Open it</a><a href="#before">Before the game</a><a href="#plan">Rotation plan</a><a href="#run">Running the game</a><a href="#log">Logging</a><a href="#time">Playing time</a><a href="#after">After the game</a><a href="#tips">Tips</a>
+</div></nav>
+
+<main>
+<section id="open">
+  <h2>What it does and how to open it</h2>
+  <p class="lead">The tracker runs on your phone during a game and tells you who goes in next, so every player gets fair minutes.</p>
+  <ul>
+    <li><b>Open it:</b> <a href="https://bobcrta-sys.github.io/Pickel/">bobcrta-sys.github.io/Pickel</a> in Safari or Chrome. Nothing to install, no login.</li>
+    <li><b>Add it to your home screen</b> so it opens like an app. iPhone: Share → Add to Home Screen. Android: menu ⋮ → Add to Home screen.</li>
+    <li><b>Two tabs:</b> Live Game (the bench tool) and Game History (saved reports).</li>
+    <li><b>Help is built in:</b> tap <b>❓ Help</b> at the top of the tracker to come back to this page. Your live game is kept while you read.</li>
+  </ul>
+</section>
+
+<section id="before">
+  <h2>Before the game</h2>
+  <p class="lead">Setup takes about a minute: pick the game, check attendance, and you're ready.</p>
+  <ol>
+    <li><b>Pick the game.</b> The dropdown lists the season schedule and picks the next game. It fills in the opponent and shows the gym. For a scrimmage, choose "Other game / scrimmage."</li>
+    <li><b>Check attendance.</b> Tap <b>Roster &amp; attendance</b> under the court, uncheck anyone absent, tap <b>Save</b>. Absent players drop out of the bench, the suggestions and the plan.</li>
+    <li><b>Roster order (optional).</b> In the same screen, one player per line. The first 5 are your starters, and <b>Fill evenly</b> in the rotation plan cycles through this order.</li>
+    <li><b>Plan the rotation (optional).</b> See the next section.</li>
+    <li><b>Leave Min/qtr at 10</b> unless the league says otherwise. It locks once the clock starts.</li>
+  </ol>
+</section>
+
+<section id="plan">
+  <h2>Planning the rotation</h2>
+  <p class="lead">Build the whole game ahead of time on a grid like a paper rotation chart, and the yellow card follows it at every break.</p>
+  <ol>
+    <li>Tap <b>📋 Rotation plan</b>. Each row is a player; each quarter has two 5-minute shifts (1st and 2nd).</li>
+    <li>Tap a box to put a player in or out of that shift. A column holds 5. <b>Fill evenly</b> gives you an even starting point; <b>Clear</b> empties the grid.</li>
+    <li>Check the <b>Min</b> column (red = under 8 minutes) and the <b>On court</b> row (red = not 5).</li>
+    <li>Read the warnings under the grid. They flag absent players still in the plan and 5:00 breaks that break rule 6.7.1: with 10 or more players all 5 must change; with fewer, every bench player must go in.</li>
+    <li>Turn on <b>Use my plan at each sub break</b>.</li>
+  </ol>
+  <p>During the game the yellow card reads "Your plan — Q2 1st half." If a planned player is absent or fouled out, it fills the spot with whoever has the fewest minutes and says so. The plan stays saved on your phone between games, and the current shift is outlined in red.</p>
+</section>
+
+<section id="run">
+  <h2>Running the game</h2>
+  <p class="lead">The yellow card does most of the work: at every break it names the next five and puts them on the court with one tap.</p>
+  <ol>
+    <li><b>Starters:</b> tap <b>Put these 5 on the court</b>. They fill spots 1 to 5 in order.</li>
+    <li><b>Tip-off:</b> tap <b>Start</b>. Minutes count only while a player is on the court and the clock runs.</li>
+    <li><b>5:00 sub break:</b> the clock pauses itself. The yellow card shows your planned five, or the fewest-minutes five if the plan is off. With fewer than 10 players it sends in everyone on the bench first. Tap it, give the names to the table, tap <b>Start</b>.</li>
+    <li><b>End of a quarter:</b> the clock stops at 0:00. Tap <b>Q2 →</b> (Q3, Q4) for the next five.</li>
+    <li><b>Official clock:</b> the scorer's table is official. Use <b>Pause</b> and <b>Start</b> to stay matched, and pause for timeouts and injuries.</li>
+    <li><b>Subbing by hand:</b> drag a chip onto a numbered spot or back to the bench. Dropping onto a filled spot swaps players. Hold a chip near the top or bottom edge and the page scrolls.</li>
+  </ol>
+  <div class="court-wrap">
+    <svg viewBox="0 0 200 200" role="img" aria-label="Half court with spots: 4 and 5 on the low blocks, 2 and 3 on the wings, 1 at the top">
+      <rect x="2" y="2" width="196" height="196" rx="8" fill="#d9a066" stroke="#fff" stroke-width="3"/>
+      <rect x="68" y="2" width="64" height="84" fill="#1f5fa8" fill-opacity=".55" stroke="#fff" stroke-width="2"/>
+      <ellipse cx="100" cy="86" rx="32" ry="20" fill="none" stroke="#fff" stroke-width="2"/>
+      <path d="M12 2 A88 110 0 0 0 188 2" fill="none" stroke="#fff" stroke-width="2"/>
+      <circle cx="100" cy="12" r="5" fill="none" stroke="#ff6a00" stroke-width="2.5"/>
+      <g font-weight="800" font-size="16" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">
+        <circle cx="100" cy="164" r="14" fill="#ffd400"/><text x="100" y="170" fill="#002855">1</text>
+        <circle cx="170" cy="116" r="14" fill="#ffd400"/><text x="170" y="122" fill="#002855">2</text>
+        <circle cx="30" cy="116" r="14" fill="#ffd400"/><text x="30" y="122" fill="#002855">3</text>
+        <circle cx="152" cy="34" r="14" fill="#ffd400"/><text x="152" y="40" fill="#002855">4</text>
+        <circle cx="48" cy="34" r="14" fill="#ffd400"/><text x="48" y="40" fill="#002855">5</text>
+      </g>
+    </svg>
+    <table>
+      <tr><th>Spot</th><th>Position</th></tr>
+      <tr><td><span class="key">1</span></td><td>Point guard (top of the key)</td></tr>
+      <tr><td><span class="key">2</span></td><td>Shooting guard (right wing)</td></tr>
+      <tr><td><span class="key">3</span></td><td>Small forward (left wing)</td></tr>
+      <tr><td><span class="key">4</span></td><td>Center (right low block)</td></tr>
+      <tr><td><span class="key">5</span></td><td>Power forward (left low block)</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="log">
+  <h2>Logging scores, fouls and timeouts</h2>
+  <p class="lead">Pick the player in the dropdown first, then tap the button. Players on the court are listed at the top.</p>
+  <table>
+    <tr><th>Button</th><th>What the tracker does</th></tr>
+    <tr><td><b>+1 FT / +2</b></td><td>Adds points (no 3-pointers in this league)</td></tr>
+    <tr><td><b>Foul</b></td><td>Badge on the chip; warns at 4, out at 5. At 5 team fouls in a quarter it shows "THEY SHOOT 2"</td></tr>
+    <tr><td><b>Tech</b></td><td>1st: sit him 5 game minutes. 2nd: ejected, taken off the court, misses the next game</td></tr>
+    <tr><td><b>Opponent +1 / +2 / Foul</b></td><td>Their score and fouls; at their 5th foul it shows "WE SHOOT 2"</td></tr>
+    <tr><td><b>Our / Their timeout</b></td><td>One per team per half; pauses the clock. Tap again to undo</td></tr>
+  </table>
+  <ul>
+    <li><b>Fix a mistake:</b> tap <b>×</b> on that line of the log. Everything recounts.</li>
+    <li><b>Double taps:</b> a quick second tap on the same button is ignored. Tap again after a second to add another.</li>
+    <li><b>25-point rule:</b> a banner reminds you the clock runs for the rest of the game and the leading team can't fast break.</li>
+  </ul>
+</section>
+
+<section id="time">
+  <h2>Watching playing time</h2>
+  <p class="lead">Every player must get at least 8 minutes, and the tracker shows who's short at a glance.</p>
+  <ul>
+    <li><b>Bench:</b> fewest minutes first. A red minute count means still under 8:00.</li>
+    <li><b>Court chips:</b> first name and total minutes, counting live.</li>
+    <li><b>📊 Playing time:</b> minutes, points and fouls for everyone. Green = 8:00 or more; red shows how much more he needs. The top line shows the fair share (13 players ≈ 15.4 min each).</li>
+    <li><b>📖 Rules:</b> the league rules on one screen, with a link to the full rule book.</li>
+  </ul>
+  <div class="rules">
+    <b>CBL Developmental at a glance:</b> 4 × 10-min running-clock quarters · 30-second sub stoppage at 5:00 · subs otherwise only for injury, foul-out or ejection · no subs during timeouts · 8-min minimum · no 3-pointers · 12-ft free-throw line · no press · 1 timeout per half · no overtime · 25-point lead = running clock, no fast break. <a href="https://cblbasketball.org/policies/cbl-rule-book-2026-2027-developmental-division/">Full rule book</a>
+  </div>
+</section>
+
+<section id="after">
+  <h2>After the game</h2>
+  <p class="lead">Tap <b>Finalize Game</b> at the final buzzer. It saves a full report and clears the board.</p>
+  <ul>
+    <li><b>Under-8 warning:</b> it names anyone under 8 minutes first. The league only excuses a medical or disciplinary issue, marked "M" or "D" in the scorebook. Cancel keeps the game running.</li>
+    <li><b>Game History:</b> score, every basket, foul and timeout, and each player's minutes by quarter.</li>
+    <li><b>Sync:</b> the status line should read 🟢 Synced live across devices.</li>
+    <li><b>No signal:</b> the game still saves on your phone, shows "⏳ waiting to sync," and uploads when you're back online. Keep the page open until it does.</li>
+    <li><b>Download or Copy CSV:</b> every saved game, one row per player, for Excel or Google Sheets.</li>
+    <li><b>Delete game:</b> at the bottom of each report. It can't be undone.</li>
+    <li><b>Restart Game:</b> the gray button under Finalize clears everything without saving. Use it after a practice run.</li>
+  </ul>
+</section>
+
+<section id="tips">
+  <h2>Tips and troubleshooting</h2>
+  <p class="lead">Run the whole game from one phone so minutes and fouls stay in one place.</p>
+  <ul>
+    <li><b>Coaching another team?</b> This link is set up for the WTAA 4th Grade Boys roster and schedule, and its game history is shared. Don't finalize your games on it; ask Bob Carita for your own copy.</li>
+    <li><b>Dry run</b> at practice, then tap <b>Restart Game</b>.</li>
+    <li><b>Status shows ⚪ or 🔴:</b> games still save on the phone. Check your connection, reopen the page, and tell Bob if it stays red.</li>
+    <li><b>Roster change mid-game:</b> move the player to the bench before unchecking him.</li>
+    <li><b>Drag stuck?</b> Let go. A drag that doesn't move for 6 seconds cancels itself.</li>
+    <li><b>Clock off?</b> Pause until the official clock matches, then Start.</li>
+    <li><b>Page reloaded or phone locked:</b> the live game is saved as you go. Reopen the link and it picks up where you were, clock included.</li>
+  </ul>
+</section>
+</main>
+<footer>Guide last updated December 12, 2026. This page always matches the current version of the tracker.</footer>
+</body>
+</html>
