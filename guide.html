@@ -143,11 +143,11 @@
 
 <header class="hero">
   <div class="wrap">
-    <p class="eyebrow">WTAA 4th Grade Boys · CBL Developmental Division</p>
+    <p class="eyebrow">CBL Developmental Division · 3rd &amp; 4th grade</p>
     <h1>Basketball Game Tracker<br>Coach's Guide</h1>
     <p class="lede">Run substitutions, track every player's minutes and keep the game report, all from one phone on the bench. This guide covers setup, the rotation plan, game day and reports.</p>
     <div class="cta">
-      <a class="btn btn-primary" href="./">Open the tracker →</a>
+      <a class="btn btn-primary trk" href="./">Open the tracker →</a>
       <a class="btn btn-ghost" href="coach-guide.pdf">Download the one-page PDF</a>
     </div>
     <div class="facts" aria-label="League format">
@@ -373,7 +373,7 @@
     <details class="faq"><summary>I tapped the wrong button.</summary><p>Tap × on that line of the log. The score, fouls and timeouts recount automatically.</p></details>
     <details class="faq"><summary>A player left mid-game.</summary><p>Move him to the bench first, then uncheck him in Roster &amp; attendance.</p></details>
     <details class="faq"><summary>The status shows a white or red dot instead of green.</summary><p>Games still save on your phone. Check your connection and reopen the page. If it stays red, contact Bob Carita.</p></details>
-    <details class="faq"><summary>Can another team use this tracker?</summary><p>This link is set up for the WTAA 4th Grade Boys roster and schedule, and its game history is shared, so please don't finalize other teams' games on it. Contact Bob Carita for a copy set up for your team.</p></details>
+    <details class="faq"><summary>Can another team use this tracker?</summary><p>Yes. Each team gets its own link (for example, ending in <b>?team=schuler</b>) with its own roster, schedule, rotation plan and game history. Always use your team's link so games are saved to the right team. Contact Bob Carita to get a link for a new team.</p></details>
     <details class="faq"><summary>How do I practice without saving anything?</summary><p>Run a few minutes at practice, then tap Restart Game. Nothing is saved to Game History.</p></details>
   </div>
 </section>
@@ -383,10 +383,16 @@
 <footer>
   <div class="wrap row">
     <span>Basketball Game Tracker · Coach's Guide · Updated December 12, 2026</span>
-    <span>Screenshots use sample names and scores. <a href="./">Open the tracker</a></span>
+    <span>Screenshots use sample names and scores. <a class="trk" href="./">Open the tracker</a></span>
   </div>
 </footer>
 <script data-goatcounter="https://basketball1212.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
+<script>
+{ // keep the coach on their own team's tracker
+  const team = new URLSearchParams(location.search).get('team');
+  if (team && /^[a-z0-9-]+$/i.test(team)) document.querySelectorAll('a.trk').forEach(a => { a.href = './?team=' + encodeURIComponent(team.toLowerCase()); });
+}
+</script>
 </body>
 </html>
