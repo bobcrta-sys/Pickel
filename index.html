@@ -457,7 +457,8 @@ const TEAMS = {
   },
   schuler: {
     title: 'LTAA 3rd Grade Boys – Schuler', short: 'LTAA', prefix: 'ltaa3-schuler-', collection: 'ltaa3_schuler_games', csv: 'ltaa-3rd-boys-schuler',
-    roster: ['Austin K.','Gabe W.','Jace H.','Riann S.','Mason S.','Harper M.','Siyul N.','Colton S.','Alex'],
+    roster: ['Austin K.','Gabe W.','Jace H.','Riann S.','Mason S.','Harper M.','Siyul N.','Colton S.','Alex',
+      { name: 'TBD 1', present: false }, { name: 'TBD 2', present: false }, { name: 'TBD 3', present: false }, { name: 'TBD 4', present: false }],
     schedule: [
       ['2026-12-22T19:00', 'BSYB - Easterly', 'Lopatcong Elementary School, Main court'],
       ['2027-01-09T10:00', 'AYAA - Alpha Colts', 'Alpha Public School, Main court'],
@@ -500,7 +501,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;',
 function mkPlayer(name, present) {
   return { id: Math.random().toString(36).slice(2), name, present: present !== false, slotId: null, sessionStart: null, periodSec: new Array(PERIODS).fill(0) };
 }
-let players = (store.get(K('roster-v3')) || SAMPLE_ROSTER.map(n => ({ name: n, present: true }))).map(r => mkPlayer(r.name, r.present));
+let players = (store.get(K('roster-v3')) || SAMPLE_ROSTER.map(n => typeof n === 'string' ? { name: n, present: true } : n)).map(r => mkPlayer(r.name, r.present));
 const active = () => players.filter(p => p.present);
 
 function initials(name) {
