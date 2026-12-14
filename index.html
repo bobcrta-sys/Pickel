@@ -35,6 +35,7 @@
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
   .header { text-align: center; color: var(--yellow); margin-bottom: 6px; position: relative; padding: 0 64px; }
+  .team-logo { display: block; margin: 0 auto 6px; height: 72px; width: auto; background: #fff; border-radius: 14px; padding: 4px 8px; }
   .help-btn { position: absolute; right: 0; top: -2px; min-height: 34px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 16px; background: rgba(255,255,255,0.18); color: white; font-size: 13px; font-weight: 700; text-decoration: none; }
   .header h1 { margin: 0; font-size: 20px; }
   .header p { margin: 2px 0 0; color: #cfe0f5; font-size: 12px; }
@@ -456,7 +457,7 @@ const TEAMS = {
 ]
   },
   schuler: {
-    title: 'LTAA 3rd Grade Boys – Schuler', short: 'LTAA', prefix: 'ltaa3-schuler-', collection: 'ltaa3_schuler_games', csv: 'ltaa-3rd-boys-schuler',
+    title: 'LTAA 3rd Grade Boys – Schuler', short: 'LTAA', logo: 'https://bobcrta-sys.github.io/Pickel/img/ltaa-panther.webp', prefix: 'ltaa3-schuler-', collection: 'ltaa3_schuler_games', csv: 'ltaa-3rd-boys-schuler',
     roster: ['Austin K.','Gabe W.','Jace H.','Riann S.','Mason S.','Harper M.','Siyul N.','Colton S.','Alex',
       { name: 'TBD 1', present: false }, { name: 'TBD 2', present: false }, { name: 'TBD 3', present: false }, { name: 'TBD 4', present: false }],
     schedule: [
@@ -1354,7 +1355,8 @@ $('gamesList').addEventListener('click', e => { const b = e.target.closest('[dat
 
 /* ---------- Init ---------- */
 document.title = TEAM.title + ' Game Tracker';
-$('teamTitle').textContent = '🏀 ' + TEAM.title;
+if (TEAM.logo) $('teamTitle').innerHTML = `<img class="team-logo" src="${TEAM.logo}" alt="">` + esc(TEAM.title);
+else $('teamTitle').textContent = '🏀 ' + TEAM.title;
 $('teamNameInput').value = TEAM.short;
 if (TEAM_KEY !== 'wtaa') $('helpBtn').href += '?team=' + TEAM_KEY;
 if (unknownTeam) { const a = $('teamAlert'); a.classList.add('show'); a.textContent = 'This team link isn\'t set up ("' + teamParam + '"). Showing the WTAA 4th Grade Boys tracker — check the link you were sent.'; }
