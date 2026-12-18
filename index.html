@@ -85,6 +85,34 @@
   .foul-btn { flex: 1; min-height: 44px; background: var(--red); color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; }
   .tech-btn { flex: 1; min-height: 44px; background: #7d1f16; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; }
   .opp-row { display: flex; gap: 6px; }
+  .opp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0 6px; color: #cfe0f5; font-size: 12px; font-weight: 700; }
+  .opp-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .onum { min-width: 50px; min-height: 44px; padding: 3px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.10); color: white; font-weight: 800; font-size: 15px; line-height: 1.1; }
+  .onum small { display: block; font-size: 10px; font-weight: 600; color: #cfe0f5; }
+  .onum.sel { background: var(--yellow); color: var(--navy); border-color: var(--yellow); }
+  .onum.sel small { color: var(--navy); }
+  .onum.warn { border-color: #f39c12; }
+  .onum.out { border-color: var(--red); background: rgba(192,57,43,0.35); }
+  .onum.sel.out { background: #f6b7b0; }
+  .oedit { display: none; background: white; border-radius: 12px; padding: 10px; margin: 8px 0; color: var(--navy); }
+  .oedit.open { display: block; }
+  .oedit p { margin: 0 0 8px; font-size: 12px; color: #4a5d73; }
+  .orow { display: grid; grid-template-columns: 56px minmax(0,1fr) 40px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #eef2f7; }
+  .orow b { font-size: 16px; text-align: center; }
+  .orow input { width: 100%; font-size: 16px; padding: 7px; border: 1px solid #c8d3e0; border-radius: 8px; }
+  .orow input[type=checkbox] { width: 22px; height: 22px; }
+  .oadd { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; gap: 6px; margin-top: 8px; }
+  .oadd input { font-size: 16px; padding: 8px; border: 1px solid #c8d3e0; border-radius: 8px; min-width: 0; }
+  .oadd button, .obtns button, .oscan { min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; }
+  .oadd button, .obtns .save-btn { background: var(--navy); color: white; }
+  .obtns { display: flex; gap: 6px; margin-top: 10px; }
+  .obtns button { flex: 1; }
+  .oscan { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--yellow); color: var(--navy); margin-top: 10px; cursor: pointer; }
+  .oscan input { display: none; }
+  .ostatus { font-size: 13px; margin-top: 6px; color: #4a5d73; }
+  .ofound { margin-top: 8px; background: #f3f6fa; border-radius: 10px; padding: 8px; }
+  .ofound h4 { margin: 0 0 4px; font-size: 13px; }
+  .ofound .orow { grid-template-columns: 28px 56px minmax(0,1fr); }
   .opp-row span { color: #cfe0f5; font-size: 12px; font-weight: 700; align-self: center; white-space: nowrap; }
   .opp-btn { flex: 1; min-height: 44px; background: rgba(255,255,255,0.18); color: white; border: 1px dashed rgba(255,255,255,0.5); border-radius: 8px; font-weight: 700; font-size: 13px; }
   .log-list { margin-top: 8px; max-height: 150px; overflow-y: auto; }
@@ -281,11 +309,28 @@
       <button class="foul-btn" id="foulBtn">Foul</button>
       <button class="tech-btn" id="techBtn">Tech</button>
     </div>
+    <div class="opp-head"><span>Opponent — tap a number, then the stat</span><button class="small-btn" id="oppRosterBtn">📋 Their roster</button></div>
+    <div class="opp-nums" id="oppNums"></div>
     <div class="opp-row">
-      <span>Opponent:</span>
-      <button class="opp-btn" data-opp="1">+1</button>
+      <button class="opp-btn" data-opp="1">+1 FT</button>
       <button class="opp-btn" data-opp="2">+2</button>
       <button class="opp-btn" id="oppFoulBtn">Foul</button>
+    </div>
+    <div class="oedit" id="oppEdit">
+      <p>Their jersey numbers (names optional). Saved for this opponent, so a rematch reuses it.</p>
+      <div id="oppList"></div>
+      <div class="oadd">
+        <input id="oppAddNum" inputmode="numeric" maxlength="2" placeholder="#" aria-label="Jersey number">
+        <input id="oppAddName" maxlength="24" placeholder="Name (optional)" aria-label="Player name">
+        <button id="oppAddBtn">Add</button>
+      </div>
+      <label class="oscan">📷 Scan a roster photo<input type="file" id="oppScan" accept="image/*"></label>
+      <div class="ostatus" id="oppScanStatus"></div>
+      <div id="oppFound"></div>
+      <div class="obtns">
+        <button class="cancel-btn" id="oppClear">Clear all</button>
+        <button class="save-btn" id="oppDone">Done</button>
+      </div>
     </div>
     <div class="log-list" id="logList"></div>
   </div>
@@ -676,7 +721,7 @@ const selectedPlayer = () => { const p = players.find(x => x.id === $('playerSel
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 let lastTap = { key: '', at: 0 };
 function addEvent(e) {
-  const key = [e.team, e.kind, e.pts, e.playerId].join('|');
+  const key = [e.team, e.kind, e.pts, e.playerId, e.oppNum].join('|');
   const now = Date.now();
   if (e.kind !== 'timeout' && key === lastTap.key && now - lastTap.at < 1200) { toast('Double tap ignored — tap again to add another'); lastTap.at = 0; return false; }
   lastTap = { key, at: now };
@@ -700,8 +745,138 @@ function logTech() {
   if (techsOf(p) >= 2) { if (p.slotId) moveOff(p); toast(p.name + ' ejected — also sits next game'); render(); }
   else toast(p.name + ': technical — sits 5 game minutes');
 }
-const logOpp = (pts) => addEvent({ team: 'opp', kind: 'score', pts, playerId: null, playerName: 'Opponent' });
-const logOppFoul = () => { addEvent({ team: 'opp', kind: 'oppfoul', pts: 0, playerId: null, playerName: 'Opponent' }); if (teamFouls('opp') === BONUS_AT) toast("Opponent's 5th foul — we shoot 2 from here this quarter"); };
+/* ---------- Opponent roster & per-player stats ---------- */
+let oppRoster = [];   // [{ num: '12', name: 'Jake M.' }] for the current opponent
+let oppSel = '';      // selected jersey number, '' = team / unknown
+const oppKey = () => ($('opponentInput').value || 'Opponent').trim().toLowerCase();
+function loadOppRoster() { const m = store.get(K('opp-rosters')) || {}; oppRoster = m[oppKey()] || []; if (!oppRoster.some(o => o.num === oppSel)) oppSel = ''; }
+function saveOppRoster() { const m = store.get(K('opp-rosters')) || {}; m[oppKey()] = oppRoster; store.set(K('opp-rosters'), m); }
+const oppLabel = (num) => { if (!num) return 'Opponent'; const o = oppRoster.find(x => x.num === num); return '#' + num + (o && o.name ? ' ' + o.name : ''); };
+const oppFouls = (num) => events.filter(e => e.kind === 'oppfoul' && e.oppNum === num).length;
+const oppPts = (num) => events.filter(e => e.team === 'opp' && e.kind === 'score' && (num ? e.oppNum === num : !e.oppNum)).reduce((a, e) => a + e.pts, 0);
+function oppEvent(extra) { return { team: 'opp', playerId: null, oppNum: oppSel || null, playerName: oppLabel(oppSel), ...extra }; }
+const logOpp = (pts) => addEvent(oppEvent({ kind: 'score', pts }));
+const logOppFoul = () => {
+  if (addEvent(oppEvent({ kind: 'oppfoul', pts: 0 })) === false) return;
+  const msgs = [];
+  if (oppSel) { const f = oppFouls(oppSel); if (f >= FOUL_OUT) msgs.push(oppLabel(oppSel) + ' has ' + f + ' fouls — fouled out'); else if (f === FOUL_OUT - 1) msgs.push(oppLabel(oppSel) + ' has ' + f + ' fouls'); }
+  if (teamFouls('opp') === BONUS_AT) msgs.push("their 5th team foul — we shoot 2 from here this quarter");
+  if (msgs.length) toast(msgs.join(' · '));
+};
+function renderOppNums() {
+  const chip = (num, label, sub, cls) => `<button class="onum${cls}" data-onum="${esc(num)}" aria-pressed="${oppSel === num}">${label}<small>${sub}</small></button>`;
+  const sorted = oppRoster.slice().sort((a, b) => (+a.num - +b.num) || a.num.localeCompare(b.num));
+  $('oppNums').innerHTML = chip('', 'Team', 'no #', oppSel === '' ? ' sel' : '') + sorted.map(o => {
+    const f = oppFouls(o.num), p = oppPts(o.num);
+    const cls = (oppSel === o.num ? ' sel' : '') + (f >= FOUL_OUT ? ' out' : f === FOUL_OUT - 1 ? ' warn' : '');
+    return chip(o.num, '#' + esc(o.num), (f ? 'F' + f : '') + (f && p ? ' · ' : '') + (p ? p + ' pt' : '') || '&nbsp;', cls);
+  }).join('');
+}
+function renderOppEdit() {
+  const sorted = oppRoster.slice().sort((a, b) => (+a.num - +b.num) || a.num.localeCompare(b.num));
+  $('oppList').innerHTML = sorted.length ? sorted.map(o => `<div class="orow"><b>#${esc(o.num)}</b><span>${esc(o.name || '—')}</span><button class="rbtn del" data-odel="${esc(o.num)}" aria-label="Remove number ${esc(o.num)}">✕</button></div>`).join('')
+    : '<div class="ostatus">No numbers yet. Add them below or scan a photo of their roster.</div>';
+}
+// "Jacob Martinez" -> "Jacob M." (first name + last initial only)
+function shortName(raw) {
+  const w = String(raw || '').replace(/[^A-Za-z'.\- ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (!w.length) return '';
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+  if (w.length === 1) return cap(w[0]);
+  return cap(w[0]) + ' ' + w[w.length - 1].charAt(0).toUpperCase() + '.';
+}
+function cleanNum(raw) { const n = String(raw || '').replace(/[^0-9]/g, ''); return n.length >= 1 && n.length <= 2 ? n : ''; }
+function addOpp(numRaw, nameRaw, quiet) {
+  const num = cleanNum(numRaw);
+  if (!num) { if (!quiet) toast('Enter a jersey number (0–99)'); return false; }
+  if (oppRoster.some(o => o.num === num)) { if (!quiet) toast('#' + num + ' is already on their roster'); return false; }
+  oppRoster.push({ num, name: shortName(nameRaw) }); saveOppRoster(); return true;
+}
+// Read "12 Jacob Martinez", "#12 - Jacob", "Jacob Martinez 12", "Martinez, Jacob 12"
+function parseRosterText(text) {
+  const skip = /^(no|num|number|name|player|players|roster|team|coach|jersey|grade|pos|position)$/i;
+  const out = [];
+  text.split(/\r?\n/).forEach(line => {
+    const l = line.replace(/[|_•·]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!l) return;
+    let m = l.match(/^#?\s?(\d{1,2})\b[\s.\-:)\]]*([A-Za-z][A-Za-z'.,\- ]{1,40})?$/) || l.match(/^([A-Za-z][A-Za-z'.,\- ]{1,40}?)[\s.\-:,]+#?\s?(\d{1,2})$/);
+    if (!m) {
+      // number unreadable (e.g. "< Jacob Martinez"): keep the name so the coach can type the number
+      const g = l.match(/^\S{1,2}\s+([A-Z][a-z'\-]+(?:,)?\s+[A-Z][a-z'\-]+)$/);
+      if (g && !skip.test(g[1].split(' ')[0])) out.push({ num: '', name: shortName(g[1].includes(',') ? g[1].split(',').reverse().join(' ') : g[1]) });
+      return;
+    }
+    let num, name;
+    if (/^\d/.test(m[1]) || m[1].startsWith('#')) { num = m[1]; name = m[2] || ''; } else { name = m[1]; num = m[2]; }
+    name = name.replace(/,/g, ' ').trim();
+    if (name.includes(' ') === false && skip.test(name)) return;
+    if (/,/.test(m[0]) && !/^\d/.test(m[1])) { const parts = m[1].split(','); if (parts.length === 2) name = parts[1].trim() + ' ' + parts[0].trim(); }
+    if (skip.test(name)) name = '';
+    num = cleanNum(num); if (!num || out.some(o => o.num === num)) return;
+    out.push({ num, name: shortName(name) });
+  });
+  return out;
+}
+let tessLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!tessLoading) tessLoading = new Promise((ok, fail) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload = ok; sc.onerror = () => { tessLoading = null; fail(new Error('load')); }; document.head.appendChild(sc);
+  });
+  return tessLoading;
+}
+function prepImage(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, 2000 / Math.max(img.width, img.height)), w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+      x.filter = 'grayscale(1) contrast(1.6)'; x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); ok(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('image')); }; img.src = url;
+  });
+}
+async function scanRoster(file) {
+  const st = $('oppScanStatus'); $('oppFound').innerHTML = '';
+  if (!file) return;
+  try {
+    st.textContent = 'Loading the reader… (first time takes a few seconds)';
+    await loadTesseract();
+    const canvas = await prepImage(file);
+    st.textContent = 'Reading the roster…';
+    const worker = await Tesseract.createWorker('eng', 1, {
+      workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+      corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+      langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+      logger: m => { if (m.status === 'recognizing text') st.textContent = 'Reading the roster… ' + Math.round(m.progress * 100) + '%'; }
+    });
+    const { data } = await worker.recognize(canvas); await worker.terminate();
+    const found = parseRosterText(data.text || '');
+    if (!found.length) { st.textContent = 'Couldn\'t find any numbers in that photo. Try a closer, straight-on photo in good light, or add them by hand.'; return; }
+    const missing = found.filter(o => !o.num).length;
+    st.textContent = 'Found ' + found.length + '. Check them, fix anything wrong, then tap "Add checked".' + (missing ? ' ' + missing + ' number' + (missing > 1 ? 's' : '') + ' couldn\'t be read — type them in the red boxes and check those rows.' : '');
+    $('oppFound').innerHTML = `<div class="ofound"><h4>From the photo</h4>${found.map((o, i) => `<div class="orow"><input type="checkbox" data-fi="${i}" ${!o.num || oppRoster.some(x => x.num === o.num) ? '' : 'checked'} aria-label="Add"><input data-fnum="${i}" value="${esc(o.num)}" inputmode="numeric" maxlength="2" aria-label="Number" ${o.num ? '' : 'placeholder="#?" style="border-color:#c0392b"'}><input data-fname="${i}" value="${esc(o.name)}" maxlength="24" aria-label="Name"></div>`).join('')}<div class="obtns"><button class="save-btn" id="oppAddFound">Add checked</button></div></div>`;
+  } catch (e) {
+    st.textContent = 'The photo reader couldn\'t load (needs a signal). Add numbers by hand instead.';
+  } finally { $('oppScan').value = ''; }
+}
+$('oppRosterBtn').addEventListener('click', () => { renderOppEdit(); $('oppEdit').classList.toggle('open'); });
+$('oppDone').addEventListener('click', () => { $('oppEdit').classList.remove('open'); $('oppFound').innerHTML = ''; $('oppScanStatus').textContent = ''; render(); });
+$('oppAddBtn').addEventListener('click', () => { if (addOpp($('oppAddNum').value, $('oppAddName').value)) { $('oppAddNum').value = ''; $('oppAddName').value = ''; $('oppAddNum').focus(); renderOppEdit(); render(); } });
+['oppAddNum', 'oppAddName'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('oppAddBtn').click(); }));
+$('oppList').addEventListener('click', e => { const b = e.target.closest('[data-odel]'); if (!b) return; oppRoster = oppRoster.filter(o => o.num !== b.dataset.odel); if (oppSel === b.dataset.odel) oppSel = ''; saveOppRoster(); renderOppEdit(); render(); });
+$('oppClear').addEventListener('click', async () => { if (await confirmBox('Clear every number on their roster?')) { oppRoster = []; oppSel = ''; saveOppRoster(); renderOppEdit(); render(); } });
+$('oppScan').addEventListener('change', e => scanRoster(e.target.files[0]));
+$('oppFound').addEventListener('input', e => { const i = e.target.dataset.fnum; if (i != null && cleanNum(e.target.value)) { document.querySelector(`[data-fi="${i}"]`).checked = true; e.target.style.borderColor = ''; } });
+$('oppFound').addEventListener('click', e => {
+  if (e.target.id !== 'oppAddFound') return;
+  let n = 0;
+  document.querySelectorAll('#oppFound [data-fi]').forEach(cb => { if (cb.checked) { const i = cb.dataset.fi; if (addOpp(document.querySelector(`[data-fnum="${i}"]`).value, document.querySelector(`[data-fname="${i}"]`).value, true)) n++; } });
+  $('oppFound').innerHTML = ''; $('oppScanStatus').textContent = 'Added ' + n + '.'; renderOppEdit(); render();
+});
+$('oppNums').addEventListener('click', e => { const b = e.target.closest('[data-onum]'); if (!b) return; oppSel = b.dataset.onum; render(); });
+$('opponentInput').addEventListener('change', () => { loadOppRoster(); render(); });
 function teamFouls(team) { return events.filter(e => e.period === period && (team === 'us' ? e.kind === 'foul' : e.kind === 'oppfoul')).length; }
 function toUsed(team, half) { return events.some(e => e.kind === 'timeout' && e.team === team && halfIdx(e.period) === half); }
 function toggleTimeout(team) {
@@ -723,8 +898,8 @@ function eventText(e, q) {
   if (e.kind === 'timeout') return `⏱️ Timeout — ${e.team === 'us' ? 'us' : 'opponent'} · ${when}`;
   if (e.kind === 'tech') return `⛔ Technical — ${esc(e.playerName)} · ${when}`;
   if (e.kind === 'foul') return `🟥 Foul — ${esc(e.playerName)} · ${when}`;
-  if (e.kind === 'oppfoul') return `🟧 Opponent foul · ${when}`;
-  if (e.team === 'opp') return `❌ Opponent +${e.pts} · ${when}`;
+  if (e.kind === 'oppfoul') return `🟧 Foul — ${esc(e.oppNum ? e.playerName : 'Opponent')} · ${when}`;
+  if (e.team === 'opp') return `❌ ${esc(e.oppNum ? e.playerName : 'Opponent')} +${e.pts} · ${when}`;
   return `🏀 ${esc(e.playerName)} +${e.pts} · ${when}`;
 }
 
@@ -773,6 +948,7 @@ function render() {
     ? events.slice().reverse().map(e => `<div class="log-row"><span>${eventText(e, e.period)}</span><button class="del" data-del="${e.id}" aria-label="Remove">&times;</button></div>`).join('')
     : '<div class="log-row" style="justify-content:center;">Nothing logged yet</div>';
 
+  renderOppNums();
   saveLiveState();
   if (dragState) return; // never rebuild the court or bench while a finger is holding a player
   document.querySelectorAll('.slot').forEach(el => el.remove());
@@ -1012,7 +1188,7 @@ function saveLiveState() {
   store.set(LIVE_KEY, {
     period, gameRunning, gameStarted, remainingSec, periodEndAt, breakOpen, mercyHit,
     subBreakDone: [...subBreakDone], events,
-    game: $('gameSelect').value, opponent: $('opponentInput').value, team: $('teamNameInput').value, mins: $('minsInput').value,
+    game: $('gameSelect').value, opponent: $('opponentInput').value, oppSel, team: $('teamNameInput').value, mins: $('minsInput').value,
     players: players.map(p => ({ id: p.id, name: p.name, present: p.present, slotId: p.slotId, sessionStart: p.sessionStart, periodSec: p.periodSec }))
   });
 }
@@ -1024,6 +1200,7 @@ function loadLiveState() {
   subBreakDone = new Set(d.subBreakDone || []); events = d.events || [];
   if (d.game != null && [...$('gameSelect').options].some(o => o.value === d.game)) { $('gameSelect').value = d.game; applyGame(); }
   if (d.opponent) $('opponentInput').value = d.opponent;
+  loadOppRoster(); oppSel = d.oppSel && oppRoster.some(o => o.num === d.oppSel) ? d.oppSel : '';
   if (d.team) $('teamNameInput').value = d.team;
   if (d.mins) $('minsInput').value = d.mins;
   if (d.gameRunning && d.periodEndAt) {
@@ -1141,6 +1318,7 @@ function applyGame() {
   const g = SCHEDULE[+v];
   $('opponentInput').value = g.opp;
   $('gameWhere').textContent = '📍 ' + g.where;
+  loadOppRoster();
 }
 
 /* ---------- Tabs ---------- */
@@ -1183,6 +1361,9 @@ function buildReport() {
     absent: players.filter(p => !p.present).map(p => p.name),
     events: events.map(e => ({ ...e })),
     players: rows,
+    oppPlayers: oppRoster.map(o => ({ num: o.num, name: o.name, points: oppPts(o.num), ftMade: events.filter(e => e.team === 'opp' && e.kind === 'score' && e.pts === 1 && e.oppNum === o.num).length, fouls: oppFouls(o.num) }))
+      .concat([{ num: '', name: 'Team / no number', points: oppPts(null), ftMade: events.filter(e => e.team === 'opp' && e.kind === 'score' && e.pts === 1 && !e.oppNum).length, fouls: events.filter(e => e.kind === 'oppfoul' && !e.oppNum).length }])
+      .filter(o => o.points || o.fouls).sort((a, b) => (+a.num || 999) - (+b.num || 999)),
     under8: rows.filter(r => !r.met8).map(r => r.name),
     minMin: Math.min(...totals), maxMin: Math.max(...totals),
     spreadMin: +(Math.max(...totals) - Math.min(...totals)).toFixed(1)
@@ -1194,7 +1375,7 @@ function resetForNewGame() {
   clearInterval(intervalId);
   subBreakDone = new Set();
   remainingSec = periodLenSec();
-  events = [];
+  events = []; oppSel = '';
   players.forEach(p => { p.slotId = null; p.sessionStart = null; p.periodSec = new Array(PERIODS).fill(0); });
   $('minsInput').disabled = false;
 }
@@ -1264,6 +1445,7 @@ function gameCardHtml(g) {
       ${evHtml}
       <h4>Playing Time (${g.periodLengthMin}-min quarters · spread ${g.spreadMin}m)</h4>
       ${playersHtml}
+      ${g.oppPlayers && g.oppPlayers.length ? `<h4>${esc(g.opponentName)} by player</h4>` + g.oppPlayers.map(o => `<div class="summary-row"><span class="sname">${o.num ? '#' + esc(o.num) + ' ' : ''}${esc(o.name || '')}</span><span class="sstats">${o.ftMade} FT made · ${o.fouls} F${o.fouls >= FOUL_OUT ? ' (out)' : ''}</span><span class="stotal">${o.points} pts</span></div>`).join('') : ''}
       <button class="del-game" data-delgame="${esc(g.id)}">Delete game</button>
     </div>
   </details>`;
@@ -1284,6 +1466,9 @@ function buildCsv() {
   const rows = [['Date', 'Team', 'Opponent', 'Location', 'Our Pts', 'Opp Pts', 'Player', 'Q1 Min', 'Q2 Min', 'Q3 Min', 'Q4 Min', 'Total Min', 'Met 8 Min', 'Points', 'Fouls', 'Techs']];
   savedGames.forEach(g => g.players.forEach(p => {
     rows.push([g.date, g.teamName, g.opponentName, g.location || '', g.ourPts, g.oppPts, p.name, ...[0, 1, 2, 3].map(i => p.periodMin[i] ?? ''), p.totalMin, p.met8 ? 'Yes' : 'No', p.points, p.fouls, p.techs || 0]);
+  }));
+  savedGames.forEach(g => (g.oppPlayers || []).forEach(o => {
+    rows.push([g.date, g.opponentName + ' (opponent)', g.teamName, g.location || '', g.oppPts, g.ourPts, (o.num ? '#' + o.num + ' ' : '') + (o.name || ''), '', '', '', '', '', '', o.points, o.fouls, '']);
   }));
   return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
@@ -1362,6 +1547,7 @@ if (TEAM_KEY !== 'wtaa') $('helpBtn').href += '?team=' + TEAM_KEY;
 if (unknownTeam) { const a = $('teamAlert'); a.classList.add('show'); a.textContent = 'This team link isn\'t set up ("' + teamParam + '"). Showing the WTAA 4th Grade Boys tracker — check the link you were sent.'; }
 initSchedule();
 remainingSec = periodLenSec();
+loadOppRoster();
 loadLiveState();
 render();
 }
