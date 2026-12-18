@@ -285,9 +285,17 @@
         <tr><td>+1 FT · +2</td><td>Adds to the score and the player's points. There are no 3-pointers in this league.</td></tr>
         <tr><td>Foul</td><td>Adds a badge to the player's chip, warns at 4 and marks him out at 5. At the 5th team foul in a quarter it shows <b>THEY SHOOT 2</b>.</td></tr>
         <tr><td>Tech</td><td>First technical: reminder to sit him 5 game minutes. Second: ejected, removed from the court, and out for the next game.</td></tr>
-        <tr><td>Opponent</td><td>Tracks their points and fouls. At their 5th foul in a quarter it shows <b>WE SHOOT 2</b>.</td></tr>
+        <tr><td>Opponent</td><td>Tap their jersey number (or <b>Team</b> if you don't know it), then +1 FT, +2 or Foul. Warns at a player's 4th foul and marks him out at 5. At their 5th team foul in a quarter it shows <b>WE SHOOT 2</b>.</td></tr>
         <tr><td>Timeout</td><td>One per team per half. Pauses the clock; tap again to undo.</td></tr>
       </table>
+      <h3>Load the other team's roster</h3>
+      <p>Tap <span class="ui">Their roster</span> before the game. Each number you add becomes a button for logging their points, free throws and fouls.</p>
+      <ul class="clean">
+        <li><b>Type it in:</b> jersey number plus an optional name, then <span class="ui">Add</span>.</li>
+        <li><b>Scan a photo:</b> tap <span class="ui">Scan a roster photo</span> and take or pick a picture of their roster or scorebook page. Check what it read, fix anything wrong (numbers it couldn't read show in red), then tap <span class="ui">Add checked</span>. A close, straight-on photo in good light works best, and it needs a signal.</li>
+        <li><b>Names stay short:</b> full names are cut to first name and last initial.</li>
+        <li><b>Saved per opponent:</b> when you play the same team again, their roster is already there.</li>
+      </ul>
       <ul class="clean" style="margin-top:16px">
         <li><b>Corrections:</b> tap <b>×</b> on any line of the log and everything recounts.</li>
         <li><b>Double taps:</b> a second tap on the same button within a second is ignored.</li>
@@ -295,7 +303,7 @@
       </ul>
     </div>
     <figure class="shot">
-      <div class="phone"><img src="img/log.webp" width="740" height="688" alt="Scoring panel with player dropdown, +1 FT, +2, Foul and Tech buttons, and the game log" loading="lazy"></div>
+      <div class="phone"><img src="img/log.webp" width="740" height="972" alt="Scoring panel with player dropdown, +1 FT, +2, Foul and Tech buttons, and the game log" loading="lazy"></div>
       <figcaption>The scoring panel and game log</figcaption>
     </figure>
   </div>
@@ -329,7 +337,7 @@
       <p class="intro">Tap <span class="ui">Finalize Game</span> at the final buzzer. It saves a full report and clears the board for the next game.</p>
       <ul class="clean">
         <li><b>Minimum check:</b> before saving, it names anyone under 8 minutes. The league excuses only a medical or disciplinary reason, marked "M" or "D" in the scorebook. <span class="ui">Cancel</span> keeps the game running.</li>
-        <li><b>Game History:</b> each report shows the score, every basket, foul and timeout, and each player's minutes by quarter.</li>
+        <li><b>Game History:</b> each report shows the score, every basket, foul and timeout, each player's minutes by quarter, and the other team's points, free throws and fouls by jersey number.</li>
         <li><b>Sync:</b> reports sync across devices when the status reads "Synced live across devices."</li>
         <li><b>No signal:</b> the report saves on your phone, shows "waiting to sync," and uploads when you're back online. Keep the page open until it does.</li>
         <li><b>Export:</b> <span class="ui">Download CSV</span> or <span class="ui">Copy CSV</span> gives every game, one row per player, for Excel or Google Sheets.</li>
@@ -337,7 +345,7 @@
       </ul>
     </div>
     <figure class="shot">
-      <div class="phone"><img src="img/history.webp" width="740" height="1545" alt="Game History report with final score, scoring log and each player's minutes by quarter" loading="lazy"></div>
+      <div class="phone"><img src="img/history.webp" width="740" height="1709" alt="Game History report with final score, scoring log and each player's minutes by quarter" loading="lazy"></div>
       <figcaption>A saved game report (sample data)</figcaption>
     </figure>
   </div>
@@ -383,7 +391,7 @@
 
 <footer>
   <div class="wrap row">
-    <span>Basketball Game Tracker · Coach's Guide · Updated December 12, 2026</span>
+    <span>Basketball Game Tracker · Coach's Guide · Updated December 18, 2026</span>
     <span>Screenshots use sample names and scores. <a class="trk" href="./">Open the tracker</a></span>
   </div>
 </footer>
